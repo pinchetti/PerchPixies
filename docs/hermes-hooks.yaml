@@ -1,0 +1,22 @@
+# Lets Taurus wait on his throne while Hermes works, and charge when Hermes needs a yes (REQ-065).
+# Put this in Hermes' own config.yaml, with the path to where you keep PerchPixies. Hermes asks you to approve each one the first time.
+# perch-notify passes on only the event, the folder's name and the session number, never what was said.
+hooks:
+  pre_llm_call:
+    - command: '"C:/path/to/PerchPixies/bin/perch-notify.exe"'
+      timeout: 5
+  post_tool_call:
+    - command: '"C:/path/to/PerchPixies/bin/perch-notify.exe"'
+      timeout: 5
+  pre_approval_request:
+    - command: '"C:/path/to/PerchPixies/bin/perch-notify.exe"'
+      timeout: 5
+  post_approval_response:
+    - command: '"C:/path/to/PerchPixies/bin/perch-notify.exe"'
+      timeout: 5
+  post_llm_call:
+    - command: '"C:/path/to/PerchPixies/bin/perch-notify.exe"'
+      timeout: 5
+  on_session_end:
+    - command: '"C:/path/to/PerchPixies/bin/perch-notify.exe"'
+      timeout: 5

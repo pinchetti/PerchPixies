@@ -1,0 +1,9 @@
+.env
+handoff/
+__pycache__/
+node_modules/
+.venv/
+bin/
+build/
+.pytest_cache/
+data/

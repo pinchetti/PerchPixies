@@ -1,0 +1,32 @@
+"""Writes one prompt per pose (pushup_down and sit_blink are written by hand: they are edits of pushup_up and sit). Every pose is an edit of newt-master.png, so he stays the same Johnny. Usage: python make_prompts.py"""
+import os
+H = os.path.dirname(os.path.abspath(__file__))
+HEAD = "Edit the picture into a new pose of exactly this same character, at the same size, with his feet on the same line. "
+KEEP = (" Keep exactly as in the picture: the head shape with its long, tapering, horse-like muzzle, tiny horn nubs, enormous eyes, the very short neck with the head sitting right on the shoulders, body proportions, long thin arms with round toe pads, curled tail, apricot speckled skin, cream belly and pouch, painting technique and colours. "
+        "Both hands empty, no envelopes. The mane is one mane of wide, thin, closely layered translucent sheets like silk scarves lying over each other, lavender at the root to rose and raspberry at the broad rippling edge, parting only near the ends; never ropes, locks, strands, tubes or snakes. "
+        "Warm hand-painted storybook watercolour, fine brown ink outline. Whole body inside the frame with space around it. One creature. Plain pure white background, no shadow, no scenery, no text, no human hands.")
+P = {
+ "curious": "He leans forward and tilts his head to one side, eyes wide, looking at something to the right with great curiosity, one hand raised to his chin, the other arm relaxed.",
+ "petted": "He is blissful, as if being stroked: eyes closed in two happy upward curves, soft smile, head tilted a little, shoulders relaxed, both hands folded on his belly.",
+ "work": "He sits on the ground, settled down to work: legs crossed in front, a small open notebook on his lap, one hand holding a tiny pencil and writing, head bent down, eyes looking down at the page, calm and absorbed.",
+ "focus_done": "He looks up proudly with a big happy open smile and sparkling eyes, both long arms thrown straight up in the air in triumph.",
+ "stretch": "He does an enormous full-body stretch: standing on tiptoe, both long arms stretched very long straight up above his head with fingers spread, back arched, belly out, eyes squeezed shut, content.",
+ "droopy": "He is thirsty and droopy: shoulders slumped, head hanging a little, half-closed tired eyes, small sad mouth, both arms dangling limply, the cream front pocket on his belly clearly visible. Only the mane has gone limp: it is the same mane with the same few very wide smooth sheets, now sinking down behind his back to hip height, like one heavy wet silk cape: a broad unbroken surface with only four or five soft fold lines, no narrow strips, no separate ends, and one single continuous gently wavy raspberry hem.",
+ "shake": "He is soaked and annoyed: eyes squeezed shut, cheeks puffed, grumpy mouth, shoulders hunched, fists clenched, shaking his head. The mane is soaked and swings to the left as one broad wet sheet, keeping its lavender and raspberry colours, layers lying flat together with one wavy edge. Clear colourless water drops with a pale blue tint and white highlights fly off all around; the water is transparent, never purple or pink, and the mane is not melting.",
+ "turn": "He is seen from behind, turning round: we see the back of his head, the mane falling as one broad, soft, layered cape over his upper back with one wide rippling lower edge, his speckled back, the thick curled tail towards us, arms at his sides.",
+ "drink": "He drinks very happily from water coming from the right: he leans to the right with his head lifted, muzzle pointing right and slightly up, mouth open, eyes closed in happy curves, both hands reaching forward to the right as if cupping a stream. Do not draw any water or fountain.",
+ "needs_you": "He stands on tiptoe, waving one long arm high in the air to get attention, open hand, eyes wide and bright, mouth a little open, mane lifted and lively, the other arm at his side.",
+ "all_done": "He gives a cheerful little hop of joy, one knee up, both arms out wide, eyes closed in happy curves, big smile.",
+ "yawn": "He gives a huge sleepy yawn: mouth wide open, eyes squeezed shut, one hand held up near his mouth, the other arm stretching out to the side.",
+ "asleep": "He is curled up asleep on the ground like a cat, lying on his side, tail wrapped around him, chin resting on his hands, eyes closed, tiny peaceful smile, the mane spread softly over his back like a blanket.",
+ "side": "He stands relaxed in exact side profile, both the head and the body facing right: we see only one eye, the cream belly and pouch at his front on the right side, the speckled back on the left, the curled tail behind him on the left, the mane streaming to the left, one arm hanging at his side.",
+}
+STAND = " Body standing exactly as in the picture, both arms hanging relaxed at his sides."
+P.update({
+ "look_up": "He looks straight up at the sky above him: his head is tipped far back so the long muzzle points almost vertically upwards, and we look at his head from below. We clearly see the whole cream underside of the jaw and chin and the stretched cream throat, the nostrils at the top, both big eyes looking up, seen foreshortened from below, closer to the top of the head. The mane falls back and down behind him." + STAND,
+ "look_upish": "He looks up at something high in front of him: his head is tilted back about 40 degrees, the long muzzle pointing diagonally up to the right, so that the cream underside of the jaw and chin is clearly visible, big eyes looking up to the upper right, curious. The mane falls back behind him." + STAND,
+ "look_down": "He looks down at the ground right in front of his feet: head bent well forward, the long muzzle pointing diagonally down to the right, we see more of the top of his head and the tiny horns, big eyes looking down, curious." + STAND,
+ "sit": "He sits comfortably on the ground on his bottom, facing the same way: legs stretched out in front to the right with the round toes up, leaning back a little on one hand, the other hand resting on his belly, relaxed soft smile, eyes open and content.",
+ "pushup_up": "He is doing push-ups, seen from the side, head to the right: the top position, body one straight firm line held up on two straight arms and on his toes, tail stretched out behind to the left, head up, determined effort, cheeks a little puffed, eyes looking ahead. The mane streams back over his back.",
+})
+for n, t in P.items(): open(os.path.join(H, n + ".txt"), "w").write(HEAD + t + KEEP + "\n")

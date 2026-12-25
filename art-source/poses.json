@@ -1,0 +1,1084 @@
+{
+ "curious": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/curious.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    28.94,
+    116.75
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/curious_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/curious_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "petted": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/petted.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    65.04,
+    138.54
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/petted_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/petted_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "work": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/work.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    26.83,
+    114.15
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/work_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -11.54
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/work_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -89.59
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "focus_done": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/focus_done.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    57.24,
+    123.09
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/focus_done_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/focus_done_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "stretch": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/stretch.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    51.87,
+    145.85
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/stretch_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/stretch_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    40.65
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "drink": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/drink.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    29.11,
+    118.7
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/drink_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    31.06
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/drink_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "needs_you": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/needs_you.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    30.89,
+    116.75
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/needs_you_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    32.68
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "arm",
+   "parent": "pose",
+   "image": "poses/needs_you_arm.png",
+   "z": -2,
+   "at": [
+    22.44,
+    -62.93
+   ],
+   "pivot": [
+    12.52,
+    54.8
+   ]
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/needs_you_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "all_done": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/all_done.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    76.42,
+    116.75
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/all_done_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/all_done_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    70.57,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "yawn": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/yawn.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    28.94,
+    117.07
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/yawn_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/yawn_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "shake": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/shake.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    70.73,
+    117.23
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/shake_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/shake_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    67.15,
+    45.85
+   ],
+   "amp": 3.0,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "droopy": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/droopy.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    48.94,
+    127.15
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/droopy_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/droopy_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    66.34,
+    47.97
+   ],
+   "amp": 1.6,
+   "len": 74,
+   "dir": 130,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "look_up": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/look_up.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    68.78,
+    138.54
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/look_up_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/look_up_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    65.2,
+    37.89
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.8
+  }
+ ],
+ "look_upish": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/look_upish.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    28.94,
+    125.53
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/look_upish_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    31.06
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/look_upish_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.8
+  }
+ ],
+ "look_down": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/look_down.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    28.94,
+    134.8
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/look_down_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/look_down_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    53.33
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.8
+  }
+ ],
+ "sit": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/sit.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    26.67,
+    116.91
+   ]
+  },
+  {
+   "name": "tail",
+   "parent": "pose",
+   "image": "poses/sit_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.31
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/sit_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.36
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  },
+  {
+   "name": "blink",
+   "parent": "pose",
+   "image": "poses/sit_blink.png",
+   "z": 3,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    26.67,
+    116.91
+   ]
+  }
+ ],
+ "asleep": [
+  {
+   "name": "pose",
+   "parent": null,
+   "image": "poses/asleep.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    75.93,
+    87.15
+   ]
+  },
+  {
+   "name": "mane",
+   "parent": "pose",
+   "image": "poses/asleep_mane.png",
+   "z": 1,
+   "at": [
+    -43.25,
+    -74.63
+   ],
+   "pivot": [
+    14.47,
+    40.98
+   ],
+   "amp": 1.4,
+   "len": 74,
+   "dir": 5,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "turn": [
+  {
+   "name": "side_pose",
+   "parent": null,
+   "image": "poses/side.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    28.94,
+    116.75
+   ]
+  },
+  {
+   "name": "side_tail",
+   "parent": "side_pose",
+   "image": "poses/side_tail.png",
+   "z": -1,
+   "at": [
+    -25.04,
+    -14.15
+   ],
+   "pivot": [
+    39.51,
+    30.89
+   ],
+   "amp": 2.2,
+   "len": 44,
+   "dir": 185,
+   "waves": 0.35,
+   "phase": 1
+  },
+  {
+   "name": "side_mane",
+   "parent": "side_pose",
+   "image": "poses/side_mane.png",
+   "z": 1,
+   "at": [
+    -5.2,
+    -92.19
+   ],
+   "pivot": [
+    71.38,
+    52.19
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  },
+  {
+   "name": "back_pose",
+   "parent": null,
+   "image": "poses/turn.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    64.55,
+    136.58
+   ]
+  },
+  {
+   "name": "back_mane",
+   "parent": "back_pose",
+   "image": "poses/turn_mane.png",
+   "z": 1,
+   "at": [
+    3.41,
+    -92.36
+   ],
+   "pivot": [
+    72.36,
+    48.45
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 110,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ],
+ "pushups": [
+  {
+   "name": "up_pose",
+   "parent": null,
+   "image": "poses/pushup_up.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    78.05,
+    120.0
+   ]
+  },
+  {
+   "name": "up_mane",
+   "parent": "up_pose",
+   "image": "poses/pushup_up_mane.png",
+   "z": 1,
+   "at": [
+    37.4,
+    -83.41
+   ],
+   "pivot": [
+    78.37,
+    45.69
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  },
+  {
+   "name": "down_pose",
+   "parent": null,
+   "image": "poses/pushup_down.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    78.05,
+    103.41
+   ]
+  },
+  {
+   "name": "down_mane",
+   "parent": "down_pose",
+   "image": "poses/pushup_down_mane.png",
+   "z": 1,
+   "at": [
+    37.4,
+    -63.41
+   ],
+   "pivot": [
+    78.37,
+    45.53
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  },
+  {
+   "name": "flop_pose",
+   "parent": null,
+   "image": "poses/pushup_flop.png",
+   "z": 2,
+   "at": [
+    0,
+    0
+   ],
+   "pivot": [
+    76.42,
+    74.63
+   ]
+  },
+  {
+   "name": "flop_mane",
+   "parent": "flop_pose",
+   "image": "poses/pushup_flop_mane.png",
+   "z": 1,
+   "at": [
+    40.65,
+    -45.04
+   ],
+   "pivot": [
+    86.5,
+    37.24
+   ],
+   "amp": 3.2,
+   "len": 74,
+   "dir": 184,
+   "waves": 1.1,
+   "lift": 4,
+   "lag": 0.3
+  }
+ ]
+}
