@@ -25,7 +25,7 @@ namespace PerchPixies.Shell
                 if (!first) { Native.Tell("show"); return 0; }
                 Native.SetCurrentProcessExplicitAppUserModelID("PerchPixies.Pet");
                 Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-                string data = Environment.GetEnvironmentVariable("PERCHPIXIES_DATA") ?? Beside() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PerchPixies"); Directory.CreateDirectory(data);
+                string data = Environment.GetEnvironmentVariable("PERCHPIXIES_DATA") ?? Beside() ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PerchPixies"); Directory.CreateDirectory(data); SavedFile.Trouble = e => Note(data, e);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException += (o, e) => Note(data, e.Exception); AppDomain.CurrentDomain.UnhandledException += (o, e) => Note(data, e.ExceptionObject as Exception);
                 string gone = args.SkipWhile(a => a != "--failed").Skip(1).FirstOrDefault(); App app; try { app = new App(data, gone == null ? new string[0] : gone.Split(',')); }
@@ -47,22 +47,21 @@ namespace PerchPixies.Shell
     /// <summary>Joins Johnny's body, brain and jobs.</summary>
     sealed class App : ApplicationContext
     {
-        readonly string settingsFile, data, cast; readonly List<string> failed; int misses; readonly Settings set; readonly Pouch pouch; readonly Waiting waiting; readonly ClipRing ring = new ClipRing(5);
-        readonly Character who; readonly Painter painter; readonly Brain brain; readonly Place place; readonly Stage stage; readonly BrainIn sense = new BrainIn(); readonly Random rnd = new Random();
+        readonly string data, cast; readonly List<string> failed; int misses; readonly Settings set; readonly Pouch pouch; readonly Waiting waiting; readonly ClipRing ring = new ClipRing(5);
+        readonly Character who; readonly Painter painter; readonly Brain brain; readonly Place place; readonly Presence presence; readonly Moment moment; readonly Touch touch; readonly BrainIn sense = new BrainIn(); readonly Random rnd = new Random();
         readonly Layered pet = new Layered(); readonly Glass glass = new Glass(); string struckIn; double struckAt; readonly ListWindow list = new ListWindow(); readonly SayBubble say = new SayBubble(), note = new SayBubble(); readonly ThoughtBubble typing = new ThoughtBubble(); readonly TaskbarIcon icon; readonly Listener ears; readonly Hooks hooks; readonly ClipWatcher clips; readonly PetMenu menu;
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 15 }; readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
 
-        double last, slow, drawn = -9, blinkAt = 3, swing, swingV, lastX, lastDist, leavingFor, lastGaze; bool locked, hideForNow, fullScreen, bringOut, pressed, dragging, listByPet; Point pressAt; object shown; ClipItem cardFor; Action after; string greet;
-        readonly HashSet<IntPtr> known = new HashSet<IntPtr>(); readonly Native.WinEvent onFront; IntPtr frontHook; double windowX; int strokes, strokeDir; double strokeAt; Point cursorWas;
-        bool Hidden { get { return !bringOut && (hideForNow || fullScreen); } }
+        double last, slow, drawn = -9; bool locked, stopped, listByPet; Card shown; ClipItem cardFor;
+        readonly HashSet<IntPtr> known = new HashSet<IntPtr>(); readonly Native.WinEvent onFront; IntPtr frontHook; double windowX;
 
         public App(string data, string[] failedBefore)
         {
-            settingsFile = Path.Combine(data, "settings.json"); set = Settings.Load(settingsFile); pouch = new Pouch(Path.Combine(data, "pouch.json")); waiting = new Waiting(set, pouch, new DayPlan(set, Path.Combine(data, "tasks-today.json")));
+            set = Settings.Load(Path.Combine(data, "settings.json")); pouch = new Pouch(Path.Combine(data, "pouch.json")); waiting = new Waiting(set, pouch, new DayPlan(set, Path.Combine(data, "tasks-today.json")));
             this.data = data; failed = failedBefore.ToList(); string home = Path.GetDirectoryName(Application.ExecutablePath), came, wanted = failed.Count > 0 ? failed[failed.Count - 1] : set.Character; cast = Path.Combine(home, "characters"); if (!Directory.Exists(cast)) cast = Path.Combine(home, "..", "characters");
-            who = Casting.Pick(cast, set.Character, failed, e => Program.Note(data, e), out came); if (who == null) throw new NobodyException(); if (came != set.Character) { set.Character = came; if (File.Exists(settingsFile)) set.Save(settingsFile); } // so the next start goes straight to someone who works
-            painter = new Painter(who); brain = new Brain(rnd) { Length = painter.LengthOf }; if (who.Idles != null) brain.Idles = who.Idles; place = new Place(brain); stage = new Stage(brain, painter);
-            brain.Left += Gone; brain.Arrived += () => { if (greet != null) Speak(greet, 7); greet = null; };
+            who = Casting.Pick(cast, set.Character, failed, e => Program.Note(data, e), out came); if (who == null) throw new NobodyException(); if (came != set.Character) { set.Character = came; if (!set.IsNew()) set.Save(); } // so the next start goes straight to someone who works
+            painter = new Painter(who); brain = new Brain(rnd) { Length = painter.LengthOf }; if (who.Idles != null) brain.Idles = who.Idles; place = new Place(brain); touch = new Touch(brain, place); moment = new Moment(brain, rnd);
+            presence = new Presence(brain, who.Clips.ContainsKey("appear"), who.Clips.ContainsKey("disappear"), Native.AnimationsOn); presence.Gone += Gone; presence.Greeted += s => Speak(s, 7);
             brain.DrinkFinished += waiting.HadDrink;
             icon = new TaskbarIcon(who.Name, Face()); icon.Clicked += IconClicked; icon.Quit += Quit; icon.Show();
             ears = new Listener(this); hooks = new Hooks(ears); hooks.Logic.Combo = set.Combo;
@@ -73,9 +72,9 @@ namespace PerchPixies.Shell
             menu = new PetMenu(this); typing.Keep += Keep;
             pet.MouseDown += PetDown; pet.MouseMove += PetMove; pet.MouseUp += PetUp;
             SystemEvents.SessionSwitch += Switched; onFront = Front; frontHook = Native.SetWinEventHook(3, 3, IntPtr.Zero, onFront, 0, 0, 0);
-            Measure(); brain.X = set.X > 0 ? set.X : place.Usual; lastX = brain.X;
-            sense.Animations = Native.AnimationsOn(); Enter(); pet.Cursor = Cursors.Hand; timer.Tick += Tick; timer.Start(); Step(); pet.Show();
-            if (came != wanted) Greet(Casting.Title(wanted) + " couldn't be drawn, so I came instead."); else if (!ears.KeysFree) Greet("Another app is using Ctrl+Alt+V, so that shortcut is off."); else if (!File.Exists(settingsFile)) { Greet("Hello! I'm " + who.Name + ". Click me to give me a thought."); set.Save(settingsFile); }
+            Measure(); brain.X = set.X > 0 ? set.X : place.Usual;
+            sense.Animations = Native.AnimationsOn(); presence.Come(); pet.Cursor = Cursors.Hand; timer.Tick += Tick; timer.Start(); Step(); pet.Show();
+            if (came != wanted) presence.Greet(Casting.Title(wanted) + " couldn't be drawn, so I came instead."); else if (!ears.KeysFree) presence.Greet("Another app is using Ctrl+Alt+V, so that shortcut is off."); else if (set.IsNew()) { presence.Greet("Hello! I'm " + who.Name + ". Click me to give me a thought."); set.Save(); }
         }
 
         // ---- the regular beat ----
@@ -84,18 +83,18 @@ namespace PerchPixies.Shell
         {
             double now = clock.Elapsed.TotalSeconds, dt = Math.Min(.1, now - last); if (dt < .028 && drawn > 0) return; last = now;
             if (now - slow >= 1) { double s = Math.Min(5, now - slow); slow = now; Slowly(s); }
-            hooks.Logic.Paused = fullScreen && !bringOut;
-            if (Hidden && brain.Passing) { if (brain.Leaving) { Gone(); if (stopped) return; } else brain.SkipIn(); } // a full-screen window came up: no show, just go
-            if (Hidden) { waiting.Hide(); glass.Clear(); if (pet.Visible) { pet.Hide(); say.Away(); note.Away(); typing.Away(); } icon.Draw(waiting.SymbolAt(now), Waiting.Pulse(now, Native.AnimationsOn())); brain.Tick(0, sense); return; }
+            hooks.Logic.Paused = presence.FullScreen;
+            presence.Beat(); if (stopped) return;
+            if (presence.Hidden) { waiting.Hide(); glass.Clear(); if (pet.Visible) { pet.Hide(); say.Away(); note.Away(); typing.Away(); } icon.Draw(waiting.SymbolAt(now), Waiting.Pulse(now, Native.AnimationsOn())); brain.Tick(0, sense); return; }
             icon.Draw(Symbol.None, 1);
-            Native.POINT c; Native.GetCursorPos(out c); Sense(c, dt, now);
+            Native.POINT c; Native.GetCursorPos(out c); Sense(c, now);
             NextWaiting(); brain.Tick(dt, sense); if (stopped) return; Say_(now); try { Paint_(now, dt); misses = 0; } catch (Exception e) { Program.Note(data, e); if (++misses >= 3) { SendAnother(); return; } } if (!pet.Visible) pet.Show();
         }
 
         void Slowly(double seconds)
         {
-            Measure(); if (!pet.Visible || !dragging) pet.StayOnTop(); glass.StayOnTop();
-            bool was = fullScreen; fullScreen = IsFullScreen(); if (!fullScreen && was) bringOut = false; if (!fullScreen && !hideForNow) bringOut = false;
+            Measure(); if (!pet.Visible || !touch.Carrying) pet.StayOnTop(); glass.StayOnTop();
+            presence.Screen(IsFullScreen()); set.Beat();
             double idle = Native.IdleSeconds(); sense.Hour = DateTime.Now.Hour; sense.Animations = Native.AnimationsOn(); sense.NightOn = set.NightOn; sense.AgentsBusy = who.Clips.ContainsKey("waiting") && waiting.AgentsBusy(DateTime.Now);
             waiting.Beat(seconds, idle, locked, DateTime.Now); sense.Focusing = waiting.Focusing; if (!waiting.Thirsty && brain.Thirsty && !brain.Fountain) brain.ForgetWater();
         }
@@ -103,20 +102,14 @@ namespace PerchPixies.Shell
         /// <summary>Acts out what is waiting, one at a time (REQ-006.3, REQ-071).</summary>
         void NextWaiting()
         {
-            var n = waiting.Next(!brain.Passing && !brain.Busy && !typing.Visible && !list.IsOpen, DateTime.Now); if (n == Nudge.Thought || n == Nudge.Task) ShowNote(); else brain.Perform(n); if (n == Nudge.FocusDone) Speak("Focus done!", 4);
+            var n = waiting.Next(!brain.Passing && !brain.Busy && !typing.Visible && !list.IsOpen, DateTime.Now); if (waiting.Held != null && n != Nudge.None) ShowNote(); else brain.Perform(n); if (n == Nudge.FocusDone) Speak("Focus done!", 4);
         }
 
-        void Sense(Native.POINT c, double dt, double now)
+        void Sense(Native.POINT c, double now)
         {
-            var at = place.Units(c.X, c.Y); double away = place.Away(c.X, c.Y); sense.CursorX = at.X; sense.CursorY = at.Y; sense.WindowX = place.Units(windowX, 0).X;
-            sense.CursorDistance = away; sense.NearPixels = 140 * Native.DpiAt(c.X, c.Y) / 96.0; sense.WalkSpeed = 34 * place.Px;
-            if (away > lastDist + .5) leavingFor = .4; else leavingFor -= dt; sense.CursorLeaving = leavingFor > 0; lastDist = away;
-            bool hover = pet.Visible && !brain.Passing && OnBody(c.X, c.Y); sense.Hover = hover; sense.Dragging = dragging; sense.NoteOut = waiting.Held != null; sense.HoldingItem = list.IsOpen && listByPet;
-            if (dragging) { var to = place.Carried(c.X, c.Y); sense.DragX = to.X; sense.DragHeight = to.Y; }
-            string news = waiting.Looked(hover, !pressed && (c.X != cursorWas.X || c.Y != cursorWas.Y)); if (news != "") Speak(news, 4); sense.NeedsYou = waiting.NeedsYou;
-            // stroking: the cursor going back and forth over him
-            if (hover && !pressed) { int d = Math.Sign(c.X - cursorWas.X); if (now - strokeAt > 1.2) strokes = 0; if (d != 0 && d != strokeDir) { strokeDir = d; strokes++; strokeAt = now; if (strokes >= 4) { strokes = 0; brain.Petted(); } } }
-            cursorWas = new Point(c.X, c.Y);
+            sense.WindowX = place.Units(windowX, 0).X; sense.NearPixels = 140 * Native.DpiAt(c.X, c.Y) / 96.0; sense.WalkSpeed = 34 * place.Px; sense.NoteOut = waiting.Held != null; sense.HoldingItem = list.IsOpen && listByPet;
+            if (touch.Look(c.X, c.Y, pet.Visible && OnBody(c.X, c.Y), now, sense) == Gesture.Stroke) brain.Petted();
+            string news = waiting.Looked(sense.Hover, touch.Moved); if (news != "") Speak(news, 4); sense.NeedsYou = waiting.NeedsYou;
         }
 
         void Say_(double now)
@@ -129,13 +122,8 @@ namespace PerchPixies.Shell
         // ---- drawing ----
         void Paint_(double now, double dt)
         {
-            double gap = brain.Still ? .25 : brain.Passing || moved != brain.Clip || sense.Dragging || brain.Fountain ? .03 : painter.Gap(brain.Clip, sense.CursorDistance <= sense.NearPixels); glass.Tick(now); if (now - drawn < gap && !glass.Shaking) return; double step = Math.Min(.3, now - drawn); drawn = now; moved = brain.Clip;
-            var clip = who.Get(brain.Clip, brain.Look); var words = clip.WordsAt(brain.ClipTime); if (words != spoken) { spoken = words; if (words != null) Speak(words, 6); else say.Away(); } var m = new Mood { Time = now, ClipTime = brain.ClipTime, Lift = brain.ManeLift, Hover = brain.HoverLift, Still = brain.Still, FaceLeft = brain.Facing < 0, Look = brain.Gaze == Gaze.None ? 0 : 1, GazeX = brain.GazeX, GazeY = brain.GazeY, Lean = brain.Lean };
-            // the mane lags behind when he moves or turns, swings past, then settles
-            m.Pull = Math.Max(-160, Math.Min(160, (brain.X - lastX) / Math.Max(.03, step) / place.Px * brain.Facing)); double pull = (brain.X - lastX) / Math.Max(.03, step) / place.Px * .12 * brain.Facing + (m.GazeY - lastGaze) * 45; lastX = brain.X; lastGaze = m.GazeY;
-            for (double t = 0; t < step; t += .015) { swingV += (Math.Max(-40, Math.Min(40, -pull)) * 40 - swing * 60 - swingV * 6) * .015; swing += swingV * .015; } m.HeadSwing = Math.Max(-22, Math.Min(22, swing));
-            if (now > blinkAt + .13) blinkAt = now + 1.5 + rnd.NextDouble() * 5; m.Blink = !brain.Still && now >= blinkAt ? 1 : 0;
-            stage.Water(step);
+            double gap = moment.Wait(sense.Dragging, painter.Gap(brain.Clip, sense.CursorDistance <= sense.NearPixels)); glass.Tick(now); if (now - drawn < gap && !glass.Shaking) return; double step = Math.Min(.3, now - drawn); drawn = now;
+            var clip = who.Get(brain.Clip, brain.Look); var words = clip.WordsAt(brain.ClipTime); if (words != spoken) { spoken = words; if (words != null) Speak(words, 6); else say.Away(); } var m = moment.Next(now, step, place.Px);
             if (sense.HoldingItem && list.Selected != cardFor) { cardFor = list.Selected; painter.Card = cardFor == null ? null : Card(cardFor); }
             if (!sense.HoldingItem) { cardFor = null; painter.Card = waiting.Held != null ? NoteCard() : null; }
             painter.Draw(clip, m, place.Cell, set.Painted); Point jolt = glass.Jolt, corner = At(place.Corner(painter.GroundX, painter.GroundY));
@@ -149,7 +137,7 @@ namespace PerchPixies.Shell
             foreach (var h in clip.Struck(from, t)) { glass.Strike(At(place.Ahead(h[1], -h[2])), 85 * place.Px, Screen.PrimaryScreen.Bounds, set.ShakeOn, now); pet.StayOnTop(); glass.StayOnTop(); }
             pet.Unseen = set.ShakeOn && clip.Impact.Any(h => t > h[0] - .3 && t < h[0]); // not in the picture that is about to be shaken: he moves on top of it
         }
-        string spoken, moved; Tex noteCard;
+        string spoken; Tex noteCard;
         Tex NoteCard() { return noteCard ?? (noteCard = Tex.From(CardPicture(null))); }
         Tex Card(ClipItem i) { using (var b = CardPicture(i)) return Tex.From(b); }
         Bitmap CardPicture(ClipItem i)
@@ -196,39 +184,30 @@ namespace PerchPixies.Shell
         void Switched(object o, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionLock) locked = true; else if (e.Reason == SessionSwitchReason.SessionUnlock) locked = false; }
 
         // ---- touching him ----
-        void PetDown(object o, MouseEventArgs e) { if (e.Button != MouseButtons.Left || brain.Passing) return; pressed = true; pressAt = Cursor.Position; place.Grab(pressAt.X, pressAt.Y); pet.Capture = true; }
-        void PetMove(object o, MouseEventArgs e) { if (!pressed || dragging || place.OnFountain(pressAt.X)) return; var c = Cursor.Position; if (Math.Abs(c.X - pressAt.X) + Math.Abs(c.Y - pressAt.Y) > Math.Max(10, 7 * place.Px)) { dragging = true; say.Away(); typing.Away(); } }
+        void PetDown(object o, MouseEventArgs e) { var c = Cursor.Position; if (e.Button == MouseButtons.Left && touch.Press(c.X, c.Y)) pet.Capture = true; }
+        void PetMove(object o, MouseEventArgs e) { var c = Cursor.Position; if (touch.Pull(c.X, c.Y) == Gesture.Lift) { say.Away(); typing.Away(); } }
         void PetUp(object o, MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Right) { OpenMenu(false); return; } if (e.Button != MouseButtons.Left || !pressed) return; pressed = false; pet.Capture = false;
-            if (dragging) { dragging = false; set.X = Math.Max(sense.FloorLeft, Math.Min(sense.FloorRight, brain.X)); set.Save(settingsFile); return; }
-            if (place.OnFountain(pressAt.X)) { brain.FountainClicked(); Speak("Ahh, that's better.", 3); return; }
-            brain.Clicked(); NewThought();
+            if (e.Button == MouseButtons.Right) { OpenMenu(false); return; } if (e.Button != MouseButtons.Left) return; var did = touch.Release(); if (did != Gesture.None) pet.Capture = false;
+            if (did == Gesture.Drop) { set.X = Math.Max(sense.FloorLeft, Math.Min(sense.FloorRight, brain.X)); set.Save(); }
+            else if (did == Gesture.Fountain) { brain.FountainClicked(); Speak("Ahh, that's better.", 3); }
+            else if (did == Gesture.Click) { brain.Clicked(); NewThought(); }
         }
-        void IconClicked() { if (Hidden) { bringOut = fullScreen; ComeBack(); Step(); } else { brain.Clicked(); OpenMenu(true); } }
+        void IconClicked() { if (presence.Call()) Step(); else { brain.Clicked(); OpenMenu(true); } }
 
         public void NewThought() { say.Away(); note.Away(); typing.Open(Tip()); }
         public void OpenMenu(bool keyboard) { say.Away(); menu.Open(Tip(), keyboard, ears.Handle); }
         void Keep(string text, DateTime? due, int repeat)
         { pouch.Add(text, DateTime.Now, due, repeat); brain.Show("tuck"); Speak(due == null ? "Tucked away." : "Got it: " + TimeParser.Say(due.Value, repeat, DateTime.Now), 3); }
-        void Speak(string s, double seconds) { if (!Hidden) say.Say(s, null, null, Tip(), seconds, null); }
+        void Speak(string s, double seconds) { if (!presence.Hidden) say.Say(s, null, null, Tip(), seconds, null); }
 
-        void ShowNote()
+        /// <summary>The card in his hand, with the answers there are to it.</summary>
+        void ShowNote() { var c = shown = waiting.Held; if (c == null) return; say.Away(); note.Say(c.Text, c.Small(DateTime.Now), c.InHand.Select(a => a.Say).ToArray(), Tip(), 0, i => Answer(c, c.InHand[i])); }
+        /// <summary>The same from the bubble and from the menu.</summary>
+        public void Answer(Card c, Choice a)
         {
-            shown = waiting.Held; say.Away(); if (waiting.Out == null) { ShowTask(waiting.Task); return; } var t = waiting.Out; note.Say(t.Text, Pouch.LateNote(t, DateTime.Now), new[] { "Done", "10 more minutes", "1 more hour" }, Tip(), 0, i =>
-            { waiting.Reply((Answer)i, DateTime.Now); if (i == 0) brain.AllDone(); else brain.Show("tuck"); });
-        }
-
-        /// <summary>One of today's tasks, with the choices there are for it (REQ-091).</summary>
-        void ShowTask(PlanTask t)
-        {
-            var can = new List<TaskAnswer> { TaskAnswer.Later, TaskAnswer.NotToday, TaskAnswer.Done }; if (t.Link != null) can.Insert(0, TaskAnswer.Start);
-            note.Say("Next up: " + t.Title, t.Note, can.Select(a => a == TaskAnswer.Start ? t.Button : a == TaskAnswer.Later ? "Later" : a == TaskAnswer.NotToday ? "Not today" : "Done").ToArray(), Tip(), 0, i => AnswerTask(t, can[i]));
-        }
-        public void AnswerTask(PlanTask t, TaskAnswer a)
-        {
-            if (a == TaskAnswer.Start) { try { System.Diagnostics.Process.Start(t.Link); } catch (Exception e) { Program.Note(data, e); Speak("I couldn't open Claude. Is the app installed?", 6); return; } Speak("It's ready in Claude. Press Enter there to begin.", 6); }
-            waiting.Reply(t, a, DateTime.Now); if (a == TaskAnswer.Done) brain.AllDone(); else brain.Show("tuck");
+            if (a.Link != null) { try { System.Diagnostics.Process.Start(a.Link); } catch (Exception e) { Program.Note(data, e); Speak("I couldn't open Claude. Is the app installed?", 6); return; } Speak("It's ready in Claude. Press Enter there to begin.", 6); }
+            waiting.Answer(c, a, DateTime.Now); if (a.Finishes) brain.AllDone(); else brain.Show("tuck");
         }
 
         // ---- the list ----
@@ -242,8 +221,8 @@ namespace PerchPixies.Shell
         // ---- messages from outside ----
         void Heard(string line)
         {
-            if (line == "quit") { Quit(); return; } if (line.StartsWith("who ")) { Become(line.Substring(4)); return; } if (line == "show") { if (hideForNow) ComeBack(); else brain.Clicked(); return; }
-            if (waiting.Heard(line, DateTime.Now) && !Hidden && !brain.Leaving) brain.AllDone();
+            if (line == "quit") { Quit(); return; } if (line.StartsWith("who ")) { Become(line.Substring(4)); return; } if (line == "show") { if (!presence.Return()) brain.Clicked(); return; }
+            if (waiting.Heard(line, DateTime.Now) && !presence.Hidden && !brain.Leaving) brain.AllDone();
         }
         sealed class Listener : Form
         {
@@ -260,12 +239,12 @@ namespace PerchPixies.Shell
         }
 
         // ---- for the menu ----
-        public Settings Set { get { return set; } } public Waiting Waiting { get { return waiting; } } public Pouch Pouch { get { return pouch; } } public string Name { get { return who.Name; } }
-        public void Save() { set.Save(settingsFile); hooks.Logic.Combo = set.Combo; Measure(); drawn = -9; }
+        public Settings Set { get { return set; } } public Waiting Waiting { get { return waiting; } } public string Name { get { return who.Name; } }
+        public void Save() { set.Save(); hooks.Logic.Combo = set.Combo; Measure(); drawn = -9; }
         public void HadDrink() { waiting.HadDrink(); brain.HappyDrink(); }
         public void HadStretch() { waiting.HadStretch(); brain.Perform(Nudge.Stretch); }
         public void Forget() { list.Cancel(); ring.Clear(); Speak("All forgotten.", 2.5); }
-        public void HideForNow() { Exit(() => { hideForNow = true; bringOut = false; }); }
+        public void HideForNow() { Leave(Wish.Hide); }
         public void ListFromMenu() { var t = Tip(); OpenList(t.X, (int)(t.Y + 60 * place.Px), false); }
         public IEnumerable<string> Everyone() { return Casting.Everyone(cast); }
         public bool Strikes { get { return who.Clips.Values.Any(c => c.Impact != null); } }
@@ -274,25 +253,16 @@ namespace PerchPixies.Shell
         {
             if (character == set.Character) return; // whoever is here only leaves once the next one is known to work
             if (Casting.Try(cast, character, e => Program.Note(data, e)) == null) { Speak(Casting.Title(character) + " can't be drawn right now, so I'm staying. If they are new, run build.cmd first.", 8); return; }
-            set.Character = character; set.X = brain.X; set.Save(settingsFile); Exit(() => { Stop(); Restart("--swap"); });
+            set.Character = character; set.X = brain.X; set.Save(); Leave(Wish.Switch);
         }
         static void Restart(string args) { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Application.ExecutablePath, args) { UseShellExecute = false }); }
         /// <summary>The one on screen has stopped being drawable: start again without them instead of leaving an empty desktop.</summary>
         void SendAnother() { if (stopped) return; failed.Add(set.Character); Stop(); Restart("--swap --failed " + string.Join(",", failed)); }
         // ---- coming and going (REQ-001.1) ----
-        void Greet(string s) { if (brain.Passing) greet = s; else Speak(s, 7); }
-        void Enter() { if (sense.Animations && who.Clips.ContainsKey("appear")) brain.Arrive(); }
-        void ComeBack() { if (!hideForNow) return; hideForNow = false; Enter(); }
-        /// <summary>Plays the way out, then does what was asked. Asking a second time does not wait for the rest of it.</summary>
-        void Exit(Action then)
-        {
-            if (after != null) { Gone(); return; } after = then; say.Away(); note.Away(); typing.Away(); list.Cancel(); greet = null; waiting.Hide();
-            if (Hidden || !Native.AnimationsOn() || !who.Clips.ContainsKey("disappear")) Gone(); else brain.Leave();
-        }
-        void Gone() { var a = after; after = null; brain.SkipIn(); if (a != null) a(); }
-        bool stopped;
-        public void Quit() { Exit(Stop); }
-        void Stop() { if (stopped) return; stopped = true; set.X = brain.X; set.Save(settingsFile); timer.Stop(); glass.Clear(); pet.Hide(); ExitThread(); }
+        void Leave(Wish why) { say.Away(); note.Away(); typing.Away(); list.Cancel(); waiting.Hide(); presence.Leave(why); }
+        void Gone(Wish why) { if (why != Wish.Hide) Stop(); if (why == Wish.Switch) Restart("--swap"); }
+        public void Quit() { Leave(Wish.Quit); }
+        void Stop() { if (stopped) return; stopped = true; set.X = brain.X; set.Save(); timer.Stop(); glass.Clear(); pet.Hide(); ExitThread(); }
         protected override void Dispose(bool d)
         {
             if (d) { glass.Dispose(); hooks.Dispose(); clips.Dispose(); SystemEvents.SessionSwitch -= Switched; Native.UnhookWinEvent(frontHook); foreach (Form f in new Form[] { pet, list, say, note, typing, icon, ears }) f.Dispose(); }

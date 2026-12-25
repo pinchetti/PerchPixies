@@ -12,8 +12,8 @@ static class Film
 {
     static void Main(string[] a)
     {
-        var c = new Character(Path.Combine("characters", a.Length > 4 ? a[4] : "johnny")); var p = new Painter(c); var b = new Brain(new Random(7)) { Length = p.LengthOf, X = 300 }; var st = new Stage(b, p); var i = new BrainIn { CursorDistance = 900, FloorLeft = 90, FloorRight = 510, Hour = 12, Animations = true, WalkSpeed = 34 }; if (c.Idles != null) b.Idles = c.Idles;
-        int k = int.Parse(a[2]), W = 600, H = 214, n = 0; string scene = a[1]; bool painted = a.Length > 3; double cx = 560, cy = 20, end = 6, speed = 0, sw = 0, lastX = b.X, lastG = 0, lastBlink = 0; Directory.CreateDirectory(a[0]);
+        var c = new Character(Path.Combine("characters", a.Length > 4 ? a[4] : "johnny")); var p = new Painter(c); var b = new Brain(new Random(7)) { Length = p.LengthOf, X = 300 }; var mo = new Moment(b, new Random(3)); var i = new BrainIn { CursorDistance = 900, FloorLeft = 90, FloorRight = 510, Hour = 12, Animations = true, WalkSpeed = 34 }; if (c.Idles != null) b.Idles = c.Idles;
+        int k = int.Parse(a[2]), W = 600, H = 214, n = 0; string scene = a[1]; bool painted = a.Length > 3; double cx = 560, cy = 20, end = 6; Directory.CreateDirectory(a[0]);
         if (scene == "water") { b.Perform(Nudge.Water); for (double t = 0; t < 297.5; t += .05) b.Tick(.05, i); end = 13; }
         if (scene == "walk") { while (b.Clip != "walk") b.Tick(.05, i); end = 5; }
         for (double t = 0; t < end; t += 1 / 15.0)
@@ -24,10 +24,8 @@ static class Film
             if (scene == "drop") { i.Dragging = t > .4 && t < 3; i.DragX = 300 + 110 * Math.Sin((t - .4) * 2); i.DragHeight = Math.Min(60, (t - .4) * 90); end = 4.6; }
             if (scene == "wave") { if (n == 8) i.NeedsYou = true; if (n == 62) { i.NeedsYou = false; b.AllDone(); } }
             if (scene == "note") i.NoteOut = t > 1 && t < 5;
-            i.CursorX = cx - b.X; i.CursorY = 206 - cy; b.Tick(1 / 15.0, i); var m = new Mood { Time = t, ClipTime = b.ClipTime, Lift = b.ManeLift, Hover = b.HoverLift, FaceLeft = b.Facing < 0, Look = b.Gaze == Gaze.None ? 0 : 1, GazeX = b.GazeX, GazeY = b.GazeY, Lean = b.Lean };
-            double pull = (b.X - lastX) * 15 * .12 * b.Facing + (m.GazeY - lastG) * 30; lastX = b.X; lastG = m.GazeY; for (int q = 0; q < 4; q++) { speed += (Math.Max(-40, Math.Min(40, -pull)) * 40 - sw * 60 - speed * 6) * .0167; sw += speed * .0167; } m.HeadSwing = sw;
-            if (t > lastBlink + 2.6) { m.Blink = 1; lastBlink = t; }
-            st.Water(1 / 15.0); if (scene == "note" && p.Card == null) using (var nb = new Bitmap(138, 90)) { using (var g = Graphics.FromImage(nb)) { g.Clear(Color.FromArgb(249, 236, 214)); using (var f = new Font("Segoe UI", 27, FontStyle.Bold, GraphicsUnit.Pixel)) g.DrawString("water the\nferns", f, Brushes.SaddleBrown, 4, 4); } p.Card = Tex.From(nb); }
+            i.CursorX = cx - b.X; i.CursorY = 206 - cy; b.Tick(1 / 15.0, i); var m = mo.Next(t, 1 / 15.0, 1);
+            if (scene == "note" && p.Card == null) using (var nb = new Bitmap(138, 90)) { using (var g = Graphics.FromImage(nb)) { g.Clear(Color.FromArgb(249, 236, 214)); using (var f = new Font("Segoe UI", 27, FontStyle.Bold, GraphicsUnit.Pixel)) g.DrawString("water the\nferns", f, Brushes.SaddleBrown, 4, 4); } p.Card = Tex.From(nb); }
             p.Draw(c.Get(b.Clip, b.Look), m, k, painted);
             using (var o = new Bitmap(W * k, H * k)) using (var g = Graphics.FromImage(o))
             {

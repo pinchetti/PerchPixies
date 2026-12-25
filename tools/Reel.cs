@@ -1,4 +1,4 @@
-using System; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging; using System.Globalization; using System.IO; using System.Linq; using System.Runtime.InteropServices; using PerchPixies.Shell;
+using System; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging; using System.Globalization; using System.IO; using System.Linq; using System.Runtime.InteropServices; using PerchPixies.Core; using PerchPixies.Shell;
 /// <summary>Plays clips one after another on a plain background and sends raw frames to ffmpeg. reel.exe character pixels-per-unit fps clip:seconds[:left] ... > frames</summary>
 static class Reel
 {

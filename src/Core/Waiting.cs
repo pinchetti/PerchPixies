@@ -5,7 +5,6 @@ using System.Linq;
 namespace PerchPixies.Core
 {
     public enum Symbol { None, Drop, Bell, Stretch }
-    public enum Answer { Done, TenMinutes, OneHour }
 
     /// <summary>
     /// Everything that wants the user's attention, from the moment it comes up until it is answered: stretch, water and focus,
@@ -22,15 +21,14 @@ namespace PerchPixies.Core
         /// <summary>Once a second or so.</summary>
         public void Beat(double seconds, double idleSeconds, bool locked, DateTime now)
         {
-            care.Tick(seconds, idleSeconds, locked); Nudge n; while ((n = care.Take()) != Nudge.None) Add(n);
+            pouch.Beat(); plan.Beat(now); care.Tick(seconds, idleSeconds, locked); Nudge n; while ((n = care.Take()) != Nudge.None) Add(n);
             // whatever has been turned off stops waiting (REQ-081)
             if (!s.WaterOn && care.Thirsty) HadDrink(); if (!s.StretchOn) list.Remove(Nudge.Stretch); if (!s.FocusOn) list.Remove(Nudge.FocusDone);
-            if (Out != null && (!pouch.Held.Contains(Out) || Out.Due == null || Out.Due > now)) Out = null; // answered in the menu instead
-            if (Out == null && pouch.NextDue(now) != null) Add(Nudge.Thought);
+            if (Held != null && !Held.Stands(now)) Held = null; if (!Shows(Nudge.Thought) && pouch.NextDue(now) != null) Add(Nudge.Thought);
             // tasks only come up while somebody is there and not focusing, and one nobody answers makes way for the next (REQ-093)
-            plan.Beat(now); bool there = !locked && idleSeconds < Care.Away; if (Task != null && (!s.TasksOn || Focusing || !plan.Open(now).Contains(Task))) Task = null;
-            if (Task != null && there && (unanswered += seconds) >= Patience) Reply(TaskAnswer.Later, now);
-            if (Task == null && there && !Focusing && plan.Due(now) != null) Add(Nudge.Task); else list.Remove(Nudge.Task);
+            bool there = !locked && idleSeconds < Care.Away; if (Shows(Nudge.Task) && Focusing) Held = null;
+            if (Held != null && Held.IfIgnored != null && there && (unanswered += seconds) >= Patience) Answer(Held, Held.IfIgnored, now);
+            if (!Shows(Nudge.Task) && there && !Focusing && plan.Due(now) != null) Add(Nudge.Task); else list.Remove(Nudge.Task);
         }
         /// <summary>A line from a hook. True when a session has just finished its turn.</summary>
         public bool Heard(string line, DateTime now) { var e = ClaudeEvent.Read(line); if (e == null || !s.ClaudeOn) return false; agents.Take(e, Seconds(now)); return e.State == ClaudeState.Done; }
@@ -41,30 +39,24 @@ namespace PerchPixies.Core
         public void StartFocus() { care.StartFocus(); }
         public void StopFocus() { care.StopFocus(); }
         /// <summary>The pet is out of sight: a note it was holding out waits again (REQ-053).</summary>
-        public void Hide() { if (Out != null) { Out = null; Add(Nudge.Thought); } if (Task != null) { Task = null; Add(Nudge.Task); } }
-        /// <summary>Answers the thought that is out.</summary>
-        public void Reply(Answer a, DateTime now) { var t = Out; Out = null; if (t == null) return; if (a == Answer.Done) pouch.Done(t, now); else pouch.PutOff(t, now, a == Answer.TenMinutes ? 10 : 60); }
-
-        /// <summary>Answers the task that is out.</summary>
-        public void Reply(TaskAnswer a, DateTime now) { var t = Task; Task = null; if (t != null) plan.Reply(t, a, now); }
-        /// <summary>The same for any task of today, from the menu.</summary>
-        public void Reply(PlanTask t, TaskAnswer a, DateTime now) { if (Task == t) Task = null; plan.Reply(t, a, now); }
+        public void Hide() { if (Held != null) { Add(Held.Nudge); Held = null; } }
+        /// <summary>Answers a card, whether it is the one held out or one from the menu.</summary>
+        public void Answer(Card card, Choice choice, DateTime now) { if (card.Same(Held)) Held = null; choice.Do(now); }
 
         // ---- what to act out ----
-        /// <summary>The next one, if the pet has its hands free. One at a time: nothing comes while a thought is out (REQ-006.3, REQ-071).</summary>
+        /// <summary>The next one, if the pet has its hands free. One at a time: nothing comes while a card is out (REQ-006.3, REQ-071).</summary>
         public Nudge Next(bool free, DateTime now)
         {
             if (!free || Held != null || list.Count == 0) return Nudge.None; var n = list[0]; list.RemoveAt(0);
-            if (n == Nudge.Task) { unanswered = 0; return (Task = plan.Due(now)) == null ? Nudge.None : n; }
-            return n == Nudge.Thought && (Out = pouch.NextDue(now)) == null ? Nudge.None : n;
+            if (n != Nudge.Task && n != Nudge.Thought) return n; unanswered = 0;
+            if (n == Nudge.Task) { var t = plan.Due(now); Held = t == null ? null : plan.Card(t); } else { var t = pouch.NextDue(now); Held = t == null ? null : pouch.Card(t); } return Held == null ? Nudge.None : n;
         }
-        /// <summary>The thought being held out until it is answered.</summary>
-        public Thought Out { get; private set; }
-        /// <summary>The task of today being suggested.</summary>
-        public PlanTask Task { get; private set; }
-        /// <summary>Whichever of the two is in the pet's hand, or null.</summary>
-        public object Held { get { return (object)Out ?? Task; } }
-        public List<PlanTask> Tasks(DateTime now) { return plan.Open(now); }
+        /// <summary>The card in the pet's hand until it is answered, or null.</summary>
+        public Card Held { get; private set; }
+        bool Shows(Nudge n) { return Held != null && Held.Nudge == n; }
+        /// <summary>Everything in the pouch, and what is left for today: the same cards, for the menu.</summary>
+        public List<Card> Thoughts(DateTime now) { return pouch.Cards(now); }
+        public List<Card> Tasks(DateTime now) { return plan.Open(now).Select(plan.Card).ToList(); }
         public bool Thirsty { get { return care.Thirsty; } }
         public bool Focusing { get { return care.Focusing; } }
         public double FocusLeft { get { return care.FocusLeft; } }

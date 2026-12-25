@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using PerchPixies.Core;
 
 namespace PerchPixies.Shell
 {
@@ -32,7 +33,7 @@ namespace PerchPixies.Shell
                 double lift = m.Lift + clip.At("lift", t, 0), rot = p.Rot + clip.At(n + "rot", t, 0) + lift * p.Lift + m.HeadSwing * p.Lag;
                 if (p.Name == "head" && m.Look > 0) rot += m.GazeY * 24;
                 if (p.Name == "pose" && m.Look > 0) rot += m.Lean;
-                double hx = p.Name == "head" ? m.GazeX * 1.6 * m.Look : 0;
+                double hx = p.Name == "head" ? m.Seen(m.GazeX, Mirrors) * 1.6 * m.Look : 0;
                 world[p.Name] = up * Mat.Make(p.Ax + clip.At(n + "x", t, 0) + hx, p.Ay + clip.At(n + "y", t, 0), rot, p.Sx * clip.At(n + "sx", t, 1), p.Sy * clip.At(n + "sy", t, 1));
             }
             double hole = clip.At("hole", t, 0); bool inside = hole > .02 && clip.At("bury", t, 0) > .5; Mat ground = Mat.Make(on.Ox, on.Oy, 0, px * (.35 + .65 * hole), px * hole);
@@ -44,7 +45,7 @@ namespace PerchPixies.Shell
                 if (p.Kind == "eye") Eye(p, w, clip, m, t);
                 else if (p.Tex != null) on.Piece(p, w, m, clip.At("ripple", t, 1));
             }
-            if (card != null) Hold(world, card, clip.Name == "hold_up", m.FaceLeft); if (inside) { Bury(px, hole); on.Piece(burrow[1], ground, m, 0); } Dirt(clip.At("dirt", t, 0));
+            if (card != null) Hold(world, card, clip.Name == "hold_up", m); if (inside) { Bury(px, hole); on.Piece(burrow[1], ground, m, 0); } Dirt(clip.At("dirt", t, 0));
         }
         Part[] burrow; int[] under = new int[0];
         /// <summary>Takes away whatever is below the near edge of the opening.</summary>
@@ -61,12 +62,12 @@ namespace PerchPixies.Shell
             { double a = r.NextDouble(), b = r.NextDouble(), d = r.NextDouble(), way = i % 2 == 0 ? 1 : -1, x = way * (6 + 30 * d + (8 + 44 * b) * u), up = 45 + 105 * a, y = CodeDrawn.HoleY - up * u + (up + 8) * u * u; on.Dot(x, y, 2.2 + 2.2 * b, Earth[i % 4]); }
         }
 
-        void Hold(Dictionary<string, Mat> world, Tex card, bool both, bool mirrored)
+        void Hold(Dictionary<string, Mat> world, Tex card, bool both, Mood m)
         {
             Mat far = world.ContainsKey("arm_far") ? world["arm_far"] : world["root"], near = world.ContainsKey("arm_near") ? world["arm_near"] : far;
             Func<Mat, double[], double[]> at = (q, h) => new[] { q.A * h[0] + q.C * h[1] + q.E, q.B * h[0] + q.D * h[1] + q.F }; var a = at(far, c.HandFar);
             if (both) { var b = at(near, c.HandNear); a[0] = (a[0] + b[0]) / 2; a[1] = (a[1] + b[1]) / 2; }
-            double k = Math.Sqrt(world["root"].A * world["root"].A + world["root"].B * world["root"].B); var w = Mat.Make(a[0], a[1], both ? 0 : 6, mirrored ? -k : k, k);
+            double k = Math.Sqrt(world["root"].A * world["root"].A + world["root"].B * world["root"].B); var w = Mat.Make(a[0], a[1], both ? 0 : 6, m.Seen(k, Mirrors), k);
             on.Card(card, w, both ? .95 : .8);
         }
 
@@ -74,7 +75,7 @@ namespace PerchPixies.Shell
         {
             double u = on.Fine ? c.Unit : c.Unit / 2; Tex maskTex = on.Fine ? p.MaskTex : p.MaskTex.Half, pupilTex = on.Fine ? p.PupilTex : p.PupilTex.Half; int x0, y0, x1, y1;
             on.Bounds(w, p.Cx - 16, p.Cy - 16, p.Cx + 16, p.Cy + 16, out x0, out y0, out x1, out y1);
-            double gazeX = Canvas.Clamp(m.GazeX * m.Look + clip.At("gaze.x", t, 0) * (1 - m.Look), -1, 1), gazeY = Canvas.Clamp(m.GazeY * m.Look + clip.At("gaze.y", t, 0) * (1 - m.Look), -1, 1);
+            double gazeX = Canvas.Clamp(m.Seen(m.GazeX, Mirrors) * m.Look + clip.At("gaze.x", t, 0) * (1 - m.Look), -1, 1), gazeY = Canvas.Clamp(m.GazeY * m.Look + clip.At("gaze.y", t, 0) * (1 - m.Look), -1, 1);
             double lookX = gazeX * p.Tx, lookY = gazeY * p.Ty, lid = Math.Max(clip.At("lid", t, 0), m.Blink), happy = clip.At("happy", t, 0); double hy = p.Travel;
             double big = 1 + m.Hover * 0.06 + clip.At("pupil", t, 0);
             var q = w.Inverse();

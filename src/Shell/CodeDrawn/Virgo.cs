@@ -8,28 +8,27 @@ namespace PerchPixies.Shell
     /// Virgo, the harvest maiden: long waves of dark hair, a crown of wheat and flowers, an ivory gown worked in gold.
     /// Every line is drawn from the pose numbers, so she can be any size and stop at any point between two poses.
     /// </summary>
-    public sealed class Virgo : ICodeDrawn
+    public sealed class Virgo : Figure
     {
         // two paintboxes: the full one, and a bolder one for desktop size, where close browns run together
         static readonly Wash[] Full = { new Wash(0xA9694A, 0x6B3A2C, 0xDA9F74), new Wash(0x95593F, 0x5E3227, 0xC08560), new Wash(0xF6ECD8, 0xB9A184, 0xFFFDF5), new Wash(0xE6D8C0, 0xA68F76, 0xF6ECDA), new Wash(0xE3B052, 0x96602A, 0xFFE9A6), new Wash(0x4F8E96, 0x255463, 0x9CCFC9), new Wash(0x3F2520, 0x1D0F0D, 0x7C4A36), new Wash(0x5E372A, 0x2C1713, 0xA8694A), new Wash(0xE58B66, 0xA94B3C, 0xFBC7A0), new Wash(0xFFF5E2, 0xD9BE96, 0xFFFFFF), new Wash(0x7FA897, 0x3E6A64, 0xC3DCC0), new Wash(0xA7AF6E, 0x667040, 0xDDDFA4), new Wash(0xFBF0D6, 0xCDB182, 0xFFFDF2), new Wash(0xF7E9C4, 0xCDAF7C, 0xFFFBEA), new Wash(0xFFE9A4, 0xF0B95A, 0xFFFDF0) };
         static readonly Wash[] Bold = { new Wash(0xBE7850, 0x743C29, 0xF2BC8A), new Wash(0xA4623F, 0x63321F, 0xD6935F), new Wash(0xFFF7E6, 0xB8976C, 0xFFFFFF), new Wash(0xEBDCC0, 0x9C8058, 0xFBF1DD), new Wash(0xF2BA3C, 0x935616, 0xFFF1A0), new Wash(0x2C93A2, 0x0D4A5E, 0x9BE6DE), new Wash(0x29130F, 0x110706, 0x6A3422), new Wash(0x632A1A, 0x260F0A, 0xB8603A), new Wash(0xF47A4E, 0xAE362B, 0xFFC79C), new Wash(0xFFF9EC, 0xD0AC78, 0xFFFFFF), new Wash(0x5DB08F, 0x1F6156, 0xBDEBCB), new Wash(0xA9BA4E, 0x566424, 0xE8EC9A), new Wash(0xFFF4D8, 0xBE9A60, 0xFFFFFF), new Wash(0xFFEDBE, 0xC79C54, 0xFFFDEB), new Wash(0xFFE78C, 0xF0A92E, 0xFFFDF0) };
-        Wash Skin, SkinFar, Gown, GownFar, Gold, Teal, HairDark, HairWarm, Coral, Cream, LeafTeal, LeafOlive, Paper, MoonWash, StarWash; double small = -1;
-        /// <summary>1 when she is so small that only big shapes can be read, 0 when there is room for every detail.</summary>
-        void Mix(double to)
+        Wash Skin, SkinFar, Gown, GownFar, Gold, Teal, HairDark, HairWarm, Coral, Cream, LeafTeal, LeafOlive, Paper, MoonWash, StarWash;
+        static readonly Build Shape = new Build { Back = 38, Wide = new[] { 11.5, 9.6, 8.4, 9.4, 11.4, 12.2, 7.2 }, Neck = 25, NeckLean = .6, TiltLean = .3, TiltBend = .2, Sideways = .5, ShoulderNear = -.96, ShoulderFar = .86, ShoulderHeight = .8, UpperArm = 18, Forearm = 16.5 };
+        public Virgo() : base(Shape, Full, Bold) { }
+        protected override double Twist { get { return Math.Asin(Math.Max(-.9, Math.Min(.9, side * .5))) * .6; } }
+        protected override void Mixed(Wash[] w)
         {
-            if (to == small) return; small = to; var w = Full.Select((f, i) => Wash.Mix(f, Bold[i], to)).ToArray();
             Skin = w[0]; SkinFar = w[1]; Gown = w[2]; GownFar = w[3]; Gold = w[4]; Teal = w[5]; HairDark = w[6]; HairWarm = w[7]; Coral = w[8]; Cream = w[9]; LeafTeal = w[10]; LeafOlive = w[11]; Paper = w[12]; MoonWash = w[13]; StarWash = w[14];
         }
-        int Tone(int full, int bold) { return Ink.Mix(full, bold, small); } bool Tiny { get { return small > .5; } }
         const int Line = 0x4A2B20, Lash = 0x23110E, GoldLine = 0x8E5F28;
 
-        Ink k; double[] v; double yaw, pitch, side, now; V hip, neck, head; V[] spine; Trail hang;
-        double this[J j] { get { return v[(int)j]; } }
-        public bool Handed { get { return false; } } public bool Flipped { get; set; } public V FarPaw { get { return Root(farHand); } } public V NearPaw { get { return Root(nearHand); } }
+        /// <summary>1, or -1 when the picture will be mirrored: her parting and her crown stay on her own side.</summary>
+        int Own { get { return flipped ? -1 : 1; } }
 
-        public void Draw(Ink ink, double[] pose, Trail trail, double time)
+        protected override void Paint()
         {
-            k = ink; v = pose; hang = trail; now = time; Mix(Math.Max(0, Math.Min(1, (2.3 - k.S) / .8))); k.LineColour = Tone(Line, 0x2A130D); k.Line = .7; k.Gain = 1 + .4 * small; yaw = this[J.headYaw]; pitch = this[J.headPitch]; side = Math.Sin(Math.Max(-90, Math.Min(90, yaw)) * Math.PI / 180) / .5; Skeleton();
+            k.LineColour = Tone(Line, 0x2A130D); k.Line = .7; k.Gain = 1 + .4 * small;
             bool away = Math.Abs(yaw) > 110; double veil = this[J.veil]; if (this[J.clump] > .01) Clump(false); if (this[J.wax] > .002 && this[J.wane] < .98) { double r = 51 + 25 * this[J.wax], shine = this[J.wax] * Math.Pow(1 - this[J.wane], 1.5); V c = new V(-2, this[J.rootY] - .5 - r); k.Dab(c, r * 1.35, r * 1.35, 0, 0xFFE59A, .6 * shine, 0, false); } if (veil > .004) k.Lift(); if (veil > .996) { k.Lower(0); After(); return; } Halo(); Moon();
             if (away) { FarArm(); NearArm(); Neck(); Torso(true); Skirt(); k.Fill(HairDark, Root(head), 0, Ink.Oval(Root(head), RX * 1.05, RY * 1.08)); BackHair(true); Crown(true); Extras(); After(); return; }
             BackHair(false); if (this[J.frontFar] < .5) FarArm(); Neck(); Torso(false); Skirt(); Plate(); if (this[J.backNear] > .5) NearArm();
@@ -74,28 +73,11 @@ namespace PerchPixies.Shell
         /// <summary>A thin pale edge, so dark hair still shows on a dark desktop.</summary>
         void Edge() { k.Gain = 1; if (small > 0) k.Rim(0xFFE9C8, .62 * small); }
 
-        // ---- the frame ----
-        V Root(V p) { return new V(p.X * this[J.rootSx], p.Y * this[J.rootSy]).Turn(this[J.rootTurn]) + new V(this[J.rootX], this[J.rootY]); }
-        V[] R(V[] p) { var o = new V[p.Length]; for (int i = 0; i < p.Length; i++) o[i] = Root(p[i]); return o; }
-        void Skeleton()
-        {
-            hip = new V(this[J.hipX], -this[J.hipY]); double len = 38 * this[J.tall], a = this[J.lean], b = this[J.bend]; spine = new V[7]; spine[0] = hip;
-            for (int i = 1; i < 7; i++) { double t = (i - .5) / 6, d = a + b * (t * 2 - .7); spine[i] = spine[i - 1] - V.Down(-d, len / 6); }
-            neck = spine[6]; double top = a + b * 1.3; head = neck - V.Down(-(top * .6 + this[J.headTurn] * .35), 25) + new V(this[J.headX], this[J.headY]);
-        }
-        static readonly double[] Wide = { 11.5, 9.6, 8.4, 9.4, 11.4, 12.2, 7.2 };
-        V Side(double h) { double x = h * 6; int i = Math.Max(0, Math.Min(5, (int)x)); return (spine[i + 1] - spine[i]).Unit.Side; }
-        V Mid(double h) { double x = Math.Max(0, Math.Min(1, h)) * 6; int i = Math.Min(5, (int)x); return V.Mix(spine[i], spine[i + 1], x - i); }
-        /// <summary>A spot on the front of the bodice: u across from -1 to 1, h from hips to neck 0 to 1.</summary>
-        V On(double u, double h) { double turn = Math.Asin(Math.Max(-1, Math.Min(1, u * .9))) + Math.Asin(Math.Max(-.9, Math.Min(.9, side * .5))) * .6; return Mid(h) + Side(h) * (Math.Sin(turn) * Ink.Lerp(Wide, h)); }
-        V[] Patch(params double[] uh) { var p = new V[uh.Length / 2]; for (int i = 0; i < p.Length; i++) p[i] = Root(On(uh[i * 2], uh[i * 2 + 1])); return p; }
-        double Lean() { V d = spine[6] - spine[0]; return Math.Atan2(d.X, -d.Y) * 180 / Math.PI; }
-
         // ---- gown ----
         void Torso(bool away)
         {
             var l = new List<V>(); var r = new List<V>(); double bust = away ? 0 : 1.6 * Math.Max(0, side);
-            for (int i = 0; i <= 12; i++) { double h = i / 12.0 * .92; V m = Mid(h), s = Side(h); double w = Ink.Lerp(Wide, h); l.Add(m - s * w); r.Add(m + s * (w + bust * Math.Exp(-Math.Pow((h - .62) / .16, 2)))); }
+            for (int i = 0; i <= 12; i++) { double h = i / 12.0 * .92; V m = Mid(h), s = Side(h); double w = Wide(h); l.Add(m - s * w); r.Add(m + s * (w + bust * Math.Exp(-Math.Pow((h - .62) / .16, 2)))); }
             r.Reverse(); var o = R(l.Concat(r).ToArray()); double t = Lean(); k.Fill(Skin.With(7, .7, .55), Root(spine[4]), t, o);
             k.Dab(Root(neck + new V(1.5, 2)), 9, 8, 0, 0x4E261C, .4);
             if (away) { k.Flat(Patch(-1.2, -.05, 1.2, -.05, 1.2, .5, 0, .42, -1.2, .5), Gown.Base, 1); return; }
@@ -122,7 +104,7 @@ namespace PerchPixies.Shell
          
         void Skirt()
         {
-            V n = new V(this[J.footNearX], -this[J.footNearY]), f = new V(this[J.footFarX], -this[J.footFarY]), an = V.Mix(n, f, .5); V d = an - hip; double L = 25.1, l = Math.Max(6, Math.Min(L * 2 - .2, d.Len)), a = Math.Acos(Math.Max(-1, Math.Min(1, l / 2 / L))) * 180 / Math.PI; V kn = hip + d.Unit.Turn(-a) * L; kn = kn + new V(this[J.knee], 0);
+            V n = new V(this[J.footNearX], -this[J.footNearY]), f = new V(this[J.footFarX], -this[J.footFarY]), an = V.Mix(n, f, .5); double a; V kn = Knee(hip, an, 25.1, 25.1, 6, -1, out a); kn = kn + new V(this[J.knee], 0);
             Foot(f, this[J.footFarTurn], false); Foot(n, this[J.footNearTurn], true); double fl = this[J.flare], sway = hang.Cloth[0] * .16, sway2 = hang.Cloth[1] * .3; 
             V waist = Mid(.3), hem = an + (an - kn).Unit * -3.4; var path = Ink.Curve(false, 9, waist, hip + new V(0, 1), V.Mix(hip, kn, .55), kn, V.Mix(kn, hem, .55), hem); int m = path.Length; double folded = Math.Max(0, Math.Min(1, (a - 25) / 25));
             var left = new V[m]; var right = new V[m]; double[] rad = { 8.6, 11.4, 13.2, 14.4, 16.6, 21.5 };
@@ -149,10 +131,9 @@ namespace PerchPixies.Shell
         { a = a + new V(0, -2.6); Func<double, double, V> f = (x, y) => Root(a + new V(x, y).Turn(turn)); k.Fill((near ? Skin : SkinFar).With(3, .7, .5), Root(a), turn, Ink.Curve(true, 5, f(-3, -5), f(1.6, -5), f(5, -1.6), f(9.4, .2), f(9.8, 2), f(5, 2.5), f(-2.4, 2.4), f(-3.8, .6))); k.Stroke(new[] { f(7.6, .4), f(7.9, 1.8) }, .45, Line, .7, false, true, 0); k.Stroke(new[] { f(-2.6, -2.6), f(2.8, -2.8) }, .9, Tone(0xE9BE66, 0xFFD050), 1, false, true, 0); }
 
         // ---- arms, with long open sleeves ----
-        V nearHand, farHand;
         void Arm(bool near)
         {
-            V s, e, h; double ang; Limb(near, out s, out e, out h, out ang); double grip = this[near ? J.gripNear : J.gripFar], reach = this[near ? J.reachNear : J.reachFar]; var p = near ? Skin : SkinFar; var g = near ? Gown : GownFar;
+            var l = near ? nearArm : farArm; V s = l.Shoulder, e = l.Elbow, h = l.Hand; double ang = l.Turn; double grip = this[near ? J.gripNear : J.gripFar], reach = this[near ? J.reachNear : J.reachFar]; var p = near ? Skin : SkinFar; var g = near ? Gown : GownFar;
             // the sleeve hangs from the upper arm, whatever the arm does
             double sw = hang.Cloth[1] * .35 + Math.Sin(now * 1.1 + (near ? 0 : 2)) * .5; V up = (e - s).Unit, elbow = V.Mix(e, h, .3); double drop = 25; int o = near ? -1 : 1; V tip = elbow + new V(sw + o * 5, drop), tip2 = V.Mix(s, e, .55) + new V(sw * .6 + o * 9, drop * 1.05); double lie = Math.Abs(up.Y); tip = tip + new V(o * 3 * lie, 0); tip2 = tip2 + new V(o * 6 * lie, 0);
             V c0 = s + up * 3.5, low = new V(0, 1); var cloth = Ink.Curve(true, 6, R(new[] { c0 + up.Side * 3.6, V.Mix(s, e, .55) - up.Side * -3.9, e + up.Side * 3.4, elbow + new V(o * .5, 1), V.Mix(elbow, tip, .55) + new V(o * 1.8, 0), tip, V.Mix(tip, tip2, .5) + new V(0, 1.6), tip2, V.Mix(tip2, s, .55) + new V(o * 2.2, 0), c0 - up.Side * 3.8 }));
@@ -168,15 +149,12 @@ namespace PerchPixies.Shell
             // bracelets, and the little gathered cap over the shoulder
             V w = V.Mix(e, h, .84), wd = (h - e).Unit.Side; k.Stroke(new[] { Root(w - wd * 2.6), Root(w + wd * 2.6) }, 1.5, Tone(0xE6B65C, 0xFFC63E), 1, false, true, 0); w = V.Mix(e, h, .74); k.Stroke(new[] { Root(w - wd * 2.8), Root(w + wd * 2.8) }, .7, Tone(0xE6B65C, 0xFFC63E), 1, false, true, 0);
             V cap = s + up * 2; k.Line = .5; k.Fill(g.With(4, .7, .5), Root(cap), 0, Ink.Curve(true, 4, R(new[] { cap - up * 4 - up.Side * 2.4, cap - up * 4.4 + up.Side * 1.6, cap + up.Side * 4.7 + up * 1, cap + up * 5 + up.Side * 3.6, cap + up * 5.6 - up.Side * 3.4, cap - up.Side * 4.6 + up * 1 }))); k.Line = was; k.Stroke(Ink.Curve(false, 4, R(new[] { cap + up * 4.6 + up.Side * 3.8, cap + up * 5.4, cap + up * 5 - up.Side * 3.6 })), 1.2, Tone(0xE3B052, 0xFFC63E), 1, false, false, 0);
-            V at = h + V.Down(ang, 6); if (near) nearHand = at; else farHand = at;
         }
-        void Limb(bool near, out V s, out V e, out V h, out double ang)
-        { double a = this[near ? J.armNear : J.armFar], b = this[near ? J.elbowNear : J.elbowFar], len = this[near ? J.reachNear : J.reachFar]; s = On(near ? -.96 : .86, .8); e = s + V.Down(a, 18 * len); h = e + V.Down(a + b, 16.5 * len); ang = a + b + this[near ? J.handNear : J.handFar]; }
         void NearArm() { Hold(true, false); Arm(true); Hold(true, true); }
         void FarArm() { Hold(false, false); Arm(false); Hold(false, true); }
         void Hold(bool near, bool over)
         {
-            V s, e, h; double ang; Limb(near, out s, out e, out h, out ang); V p = Root(h + V.Down(ang, 4.5)); Func<double, double, double, V> f = (x, y, t) => p + new V(x, y).Turn(t);
+            var l = near ? nearArm : farArm; V s = l.Shoulder, e = l.Elbow, h = l.Hand; double ang = l.Turn; V p = Root(h + V.Down(ang, 4.5)); Func<double, double, double, V> f = (x, y, t) => p + new V(x, y).Turn(t);
             if (near && !over && this[J.wheat] > .03) { double q = this[J.wheat], t = 180 - ang - 90 + 60; for (int i = 0; i < 3; i++) { double tt = t + (i - 1) * 15; V a = f(0, 10 * q, t), m = f(0, -10 * q, tt), b = f(0, -22 * q, tt); k.Stroke(Ink.Curve(false, 4, a, p, m, b), 1.5, 0x8E5F28, 1, false, false, 0); k.Stroke(Ink.Curve(false, 4, a, p, m, b), .7, 0xE3B75E, 1, false, false, 0); Wheat(b, f(0, -(40 - Math.Abs(i - 1) * 4) * q, tt), .85 * q, 6); } }
             if (!near && over && this[J.star] > .03) { double q = this[J.star]; V c = p + new V(2, -8 * q); Glow(c, 17 * q); Star(c, 7.5 * q, 1, .27); }
             if (!near && !over && this[J.scroll] > .03)
@@ -244,7 +222,6 @@ namespace PerchPixies.Shell
             return Root(head + new V(X3 * RX * rad, -Y2 * RY * rad).Turn(Tilt()));
         }
         V Face(double lon, double lat, double rad) { double z; return Face(lon, lat, rad, out z); }
-        double Tilt() { return this[J.headTurn] + this[J.lean] * .3 + this[J.bend] * .2; }
         V Local(V p) { return (p - Root(head)).Turn(-Tilt() - this[J.rootTurn]); }
         V[] Skull()
         {
@@ -305,7 +282,7 @@ namespace PerchPixies.Shell
         void Brows()
         { foreach (int s in new[] { -1, 1 }) { double y = 20.5 + this[J.brow] * 6 + Math.Min(1, Math.Max(this[J.lid], 0)) * 2.4, w = this[J.worry] * 6 + 1.6 * Math.Max(0, this[J.lid]), z; V m = Face(s * EyeLon, y, 1.0, out z); if (z < .05) continue; k.Stroke(Ink.Curve(false, 5, Face(s * (EyeLon - 14), y - .6 + w, 1.02), Face(s * (EyeLon), y + 2.6, 1.01), Face(s * (EyeLon + 15), y - 3.4 - w, 1.0)), 1.35 + .55 * small, 0x2E1712, .9, false, false, 2); } }
 
-        double PartAt { get { return Flipped ? -10 : 10; } }
+        double PartAt { get { return 10 * Own; } }
         double Hairline(double lon) { double d = lon - PartAt, a = Math.Abs(d); return 50 - 26 * (1 - Math.Exp(-a / 20)) - Math.Pow(Math.Max(0, a - 26) / 10, 1.55) * 8.5; }
         void Cap()
         {
@@ -331,10 +308,10 @@ namespace PerchPixies.Shell
         /// <summary>Wheat fanned out behind, then leaves, then blooms: always on her own right side.</summary>
         void Crown(bool away)
         {
-            double z = 1; V b = away ? Root(head + new V(-12, -14)) : Face(Flipped ? 52 : -52, 33, 1.06, out z); double t = Tilt(), way = away ? 1 : this[J.behind] * (Flipped ? -1 : 1) < 0 ? -1 : 1; double lag = hang.Hair[1] * .12; if (Flipped && !away) way = -way * -1;
-            double[] fan = { -96, -76, -57, -38 }; for (int i = 0; i < 4; i++) { double a = fan[i] + t + lag; V d = new V(0, -1).Turn(a * (Flipped ? -1 : 1)); V s = b + d * 6, e = b + d * (15 + (i % 2) * 2); k.Stroke(new[] { b, e }, 1.5, GoldLine, 1, false, false, 0); k.Stroke(new[] { b, e }, .7, Tone(0xE8BF68, 0xFFD050), 1, false, false, 0); Wheat(e, e + d * (17 - i % 2 * 2), .82, 6); }
-            Func<double, double, V> f = (x, y) => b + new V(x * (Flipped ? -1 : 1), y).Turn(t); double was = k.Line; k.Line = .5;
-            foreach (var q in new[] { new[] { -7.5, 5, -105, 0 }, new[] { -4.5, 9.5, -140, 1 }, new[] { 4.0, -9.5, 18, 1 }, new[] { 10.5, -7.5, 62, 0 }, new[] { 14, -3.5, 88, 1 }, new[] { -8.5, -3, -66, 1 }, new[] { 6.5, 4.5, 118, 0 } }) { V c = f(q[0], q[1]); double a = t + q[2] * (Flipped ? -1 : 1); k.Fill((q[3] > .5 ? LeafOlive : LeafTeal).With(3, .85, .7), c, a, Grain(c, 2.2, 4.6, a)); V d = new V(0, -1).Turn(a); k.Stroke(new[] { c - d * 3.6, c + d * 3.8 }, .45, 0x3F5C4C, .8, false, true, 1); }
+            double z = 1; V b = away ? Root(head + new V(-12, -14)) : Face(-52 * Own, 33, 1.06, out z); double t = Tilt(); double lag = hang.Hair[1] * .12;
+            double[] fan = { -96, -76, -57, -38 }; for (int i = 0; i < 4; i++) { double a = fan[i] + t + lag; V d = new V(0, -1).Turn(a * Own); V s = b + d * 6, e = b + d * (15 + (i % 2) * 2); k.Stroke(new[] { b, e }, 1.5, GoldLine, 1, false, false, 0); k.Stroke(new[] { b, e }, .7, Tone(0xE8BF68, 0xFFD050), 1, false, false, 0); Wheat(e, e + d * (17 - i % 2 * 2), .82, 6); }
+            Func<double, double, V> f = (x, y) => b + new V(x * Own, y).Turn(t); double was = k.Line; k.Line = .5;
+            foreach (var q in new[] { new[] { -7.5, 5, -105, 0 }, new[] { -4.5, 9.5, -140, 1 }, new[] { 4.0, -9.5, 18, 1 }, new[] { 10.5, -7.5, 62, 0 }, new[] { 14, -3.5, 88, 1 }, new[] { -8.5, -3, -66, 1 }, new[] { 6.5, 4.5, 118, 0 } }) { V c = f(q[0], q[1]); double a = t + q[2] * Own; k.Fill((q[3] > .5 ? LeafOlive : LeafTeal).With(3, .85, .7), c, a, Grain(c, 2.2, 4.6, a)); V d = new V(0, -1).Turn(a); k.Stroke(new[] { c - d * 3.6, c + d * 3.8 }, .45, 0x3F5C4C, .8, false, true, 1); }
             Bloom(f(-2.2, 3.6), 5, 5, Coral, t); Bloom(f(3.2, -3), 5.4, 5, Coral, t + 20); Bloom(f(-4.6, -3.6), 3.6, 5, Cream, t); Bloom(f(8.6, 1), 3.5, 5, Cream, t + 30); Bloom(f(9.8, -5), 2.8, 5, Cream, t + 10); Bloom(f(3, 7), 2.7, 5, Cream, t); k.Line = was;
         }
         void Bloom(V c, double r, int n, Wash w, double t)

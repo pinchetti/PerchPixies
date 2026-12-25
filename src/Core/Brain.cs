@@ -27,7 +27,7 @@ namespace PerchPixies.Core
         public double ClipTime { get; private set; }
         public Gaze Gaze { get; private set; }
         public bool Still { get; private set; }
-        /// <summary>Where the eyes point: -1 to 1, ahead and down. Lean tips the whole head after them.</summary>
+        /// <summary>Where the eyes point: -1 to 1, right on the screen and down. Lean tips the whole head after them.</summary>
         public double GazeX { get; private set; } public double GazeY { get; private set; } public double Lean { get; private set; }
         /// <summary>The look to draw instead of Clip, for a character that has one: far enough up to show the underside of the jaw (REQ-020.1).</summary>
         public string Look { get; private set; }
@@ -108,7 +108,7 @@ namespace PerchPixies.Core
         {
             if (Gaze == Gaze.None) { GazeX = GazeY = Lean = 0; Look = null; return; }
             double x = Gaze == Gaze.Window ? i.WindowX : i.CursorX, up = (Gaze == Gaze.Window ? Eyes + 60 : i.CursorY) - Eyes; if (Clip == "curious") Face(x - Facing * Ahead);
-            x -= Facing * Ahead; GazeX = Math.Tanh(x / 90) * Facing; GazeY = Math.Tanh(-up / 90); Lean = 0; if (Clip != "attention" && Clip != "curious") { Look = null; return; }
+            x -= Facing * Ahead; GazeX = Math.Tanh(x / 90); GazeY = Math.Tanh(-up / 90); Lean = 0; if (Clip != "attention" && Clip != "curious") { Look = null; return; }
             // near the cursor, or glancing at it, his whole head goes
             double angle = Math.Atan2(up, Math.Max(.5, Math.Abs(x))) * 180 / Math.PI; Look = Math.Abs(x) < 30 && Math.Abs(up) < 30 ? null : LookFor(angle, Look);
             Lean = Look == "look_up" ? (75 - angle) * .2 : Look == "look_upish" ? (40 - angle) * .35 : Look == "look_down" ? (-45 - angle) * .15 : 0;

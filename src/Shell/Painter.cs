@@ -1,15 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using PerchPixies.Core;
 
 namespace PerchPixies.Shell
 {
-    /// <summary>What the moment adds on top of a clip.</summary>
-    public sealed class Mood
-    {
-        public double Time, ClipTime, GazeX, GazeY, Lift, Hover, HeadSwing, Blink, Breath = 1; public double Lean, Pull; public bool Still, FaceLeft; public int Look; // Look: 1 when eyes are led by the moment
-    }
-
     /// <summary>Has the body drawn, adds the water, and finishes it on one even pixel grid. Knows nothing about what kind of body it is.</summary>
     public sealed class Painter
     {
@@ -31,14 +26,14 @@ namespace PerchPixies.Shell
         /// <summary>Seconds the last drawing may stay: short when something moves fast, long when he only breathes.</summary>
         public double Gap(string clip, bool near) { return body.Gap(c.Get(clip), near); }
 
-        // What the scene adds: a fountain at his side, and a card for his hands
-        public double FountainUp; public int FountainSide = 1, Jet; public Tex Card;
+        /// <summary>Something for his hands to hold up.</summary>
+        public Tex Card;
 
         /// <param name="scale">screen pixels per art pixel</param>
         /// <param name="painted">true for the soft painted look, false for pixel art</param>
         public void Draw(Clip clip, Mood m, int scale, bool painted)
         {
-            bool mirror = m.FaceLeft && body.Mirrors; way = m.FaceLeft && !mirror ? -FountainSide : FountainSide; if (body.Smooth) painted = true; int grid = painted ? scale : 1, ss = body.Smooth || painted && scale > 1 ? 1 : 2;
+            bool mirror = m.FaceLeft && body.Mirrors; way = (int)m.Seen(m.FountainSide, body.Mirrors); if (body.Smooth) painted = true; int grid = painted ? scale : 1, ss = body.Smooth || painted && scale > 1 ? 1 : 2;
             on.Begin(gridW * grid * ss, gridH * grid * ss, gx * grid * ss, gy * grid * ss, grid * ss * zoom, grid * ss * zoom > 1.7, painted);
             body.Draw(clip, m, on, clip.Name == "hold_up" || clip.Name == "note_out" ? Card : null); Fountain(m);
             // only the part that was drawn on needs finishing; two spare pixels leave room for the outline
@@ -58,7 +53,7 @@ namespace PerchPixies.Shell
 
         void Fountain(Mood m)
         {
-            if (FountainUp <= 0.01) return; var f = basin ?? (basin = c.Fountain ?? CodeDrawn.Fountain()); double px = on.Scale; double grow = 1 - Math.Pow(1 - FountainUp, 3);
+            double up = m.FountainUp; int Jet = m.Jet; if (up <= 0.01) return; var f = basin ?? (basin = c.Fountain ?? CodeDrawn.Fountain()); double px = on.Scale; double grow = 1 - Math.Pow(1 - up, 3);
             var w = Mat.Make(on.Ox, on.Oy, 0, px * way, px) * Mat.Make(f.Ax, 0, 0, f.Sx, f.Sy * grow); on.Piece(f, w, m, 0);
             if (Jet == 0 || grow < .95) return;
             double sx = f.Ax + f.Cx, sy = f.Cy, tx = Jet == 1 ? 2 : c.Mouth[0], ty = Jet == 1 ? c.Crown : c.Mouth[1], top = Math.Min(sy, ty) - (Jet == 1 ? 26 : 9); int n = Jet == 1 ? 46 : 26;

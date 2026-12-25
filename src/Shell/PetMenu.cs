@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -24,16 +25,20 @@ namespace PerchPixies.Shell
         static string Hour(int h) { return h == 12 ? "noon" : h < 12 ? h + " am" : h - 12 + " pm"; }
         static string Safe(string s) { return ClipItem.OneLine(s, 48).Replace("&", "&&"); }
 
+        /// <summary>Everything of one kind that he could hold out, each with its answers.</summary>
+        ToolStripMenuItem Cards(string text, string none, List<Card> cards)
+        {
+            if (cards.Count == 0) return Group(text, new ToolStripMenuItem(none) { Enabled = false });
+            return Group(text + " (" + cards.Count + ")", cards.Select(c => (ToolStripItem)Group(Safe(c.Name) + (c.When == "" ? "" : "   " + c.When), c.InMenu.Select(x => (ToolStripItem)Item(Safe(x.Say), () => a.Answer(c, x))).ToArray())).ToArray());
+        }
+
         void Build()
         {
             var s = a.Set; m.Items.Clear(); Func<Action, Action> keep = x => () => { x(); a.Save(); };
             m.Items.Add(a.Waiting.Focusing ? Item("Stop &focusing (" + Math.Ceiling(a.Waiting.FocusLeft / 60) + " min left)", a.Waiting.StopFocus) : Item("&Focus for " + s.FocusMinutes + " minutes", a.Waiting.StartFocus));
             m.Items.Add(Item("I had a &drink", a.HadDrink)); m.Items.Add(Item("I had a &stretch", a.HadStretch)); m.Items.Add(new ToolStripSeparator());
             m.Items.Add(Item("&New thought…", a.NewThought));
-            var held = a.Pouch.Held.OrderBy(t => t.Due ?? DateTime.MaxValue).ToList();
-            m.Items.Add(held.Count == 0 ? Group("&Look in the pouch", new ToolStripMenuItem("Nothing in here yet") { Enabled = false }) : Group("&Look in the pouch (" + held.Count + ")", held.Select(t => (ToolStripItem)Group(Safe(t.Text) + (t.Due == null ? "" : "   " + TimeParser.Say(t.Due.Value, t.RepeatMinutes, DateTime.Now)),
-                Item("Done, let it go", () => a.Pouch.Drop(t)), Item("Remind me in 10 minutes", () => a.Pouch.PutOff(t, DateTime.Now, 10)), Item("Remind me in 1 hour", () => a.Pouch.PutOff(t, DateTime.Now, 60)))).ToArray()));
-            if (s.TasksFile != "") { var today = a.Waiting.Tasks(DateTime.Now); m.Items.Add(today.Count == 0 ? Group("&Tasks for today", new ToolStripMenuItem("Nothing left for today") { Enabled = false }) : Group("&Tasks for today (" + today.Count + ")", today.Select(t => (ToolStripItem)Group(Safe(t.Title), (t.Link == null ? new ToolStripItem[0] : new ToolStripItem[] { Item(Safe(t.Button), () => a.AnswerTask(t, TaskAnswer.Start)) }).Concat(new ToolStripItem[] { Item("Done", () => a.AnswerTask(t, TaskAnswer.Done)), Item("Not today", () => a.AnswerTask(t, TaskAnswer.NotToday)) }).ToArray())).ToArray())); }
+            m.Items.Add(Cards("&Look in the pouch", "Nothing in here yet", a.Waiting.Thoughts(DateTime.Now))); if (s.TasksFile != "") m.Items.Add(Cards("&Tasks for today", "Nothing left for today", a.Waiting.Tasks(DateTime.Now)));
             m.Items.Add(new ToolStripSeparator()); m.Items.Add(Item("&Copied items   Ctrl+Alt+V", a.ListFromMenu)); m.Items.Add(Item("For&get copied items", a.Forget)); m.Items.Add(new ToolStripSeparator());
             var tasks = s.TasksFile == "" ? new ToolStripItem[0] : new ToolStripItem[] { Item("Tasks for today", keep(() => s.TasksOn = !s.TasksOn), s.TasksOn), Group("Suggest tasks until (" + Hour(s.TasksUntil) + ")", new[] { 15, 17, 20, 22 }.Union(new[] { s.TasksUntil }).OrderBy(x => x).Select(n => (ToolStripItem)Item(Hour(n), keep(() => s.TasksUntil = n), n == s.TasksUntil)).ToArray()) };
             m.Items.Add(Group("&Reminders", tasks.Concat(new ToolStripItem[] { Item("Stretch", keep(() => s.StretchOn = !s.StretchOn), s.StretchOn), Item("Water", keep(() => s.WaterOn = !s.WaterOn), s.WaterOn), Item("Focus is done", keep(() => s.FocusOn = !s.FocusOn), s.FocusOn), Item("Claude Code", keep(() => s.ClaudeOn = !s.ClaudeOn), s.ClaudeOn), Item("Late-night yawns", keep(() => s.NightOn = !s.NightOn), s.NightOn), new ToolStripSeparator(),

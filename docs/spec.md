@@ -58,7 +58,7 @@ A small original creature that lives on the Windows taskbar. It holds your last 
 | ID | Step | Requirement |
 |---|---|---|
 | REQ-001 | 1 | While the pet is running, the system shall show it standing on the top edge of the taskbar on the main monitor. |
-| REQ-001.1 | 1 | When a character starts, is switched to or comes back from "Hide for now", it shall play its own way of appearing, and when it quits, is switched away from or is hidden, its own way of disappearing. Nothing else shall interrupt either. Choosing Quit a second time, a full-screen window, or Windows animations being off shall skip it. Johnny climbs out of a burrow and dives back in; Virgo walks out through a clump of wheat, and leaves by a crescent moon that fills over her and wanes to nothing. Taurus walks out of the dark through a stone gate that rises from the floor, eyes first, and leaves the same way. (23 Dec 2026; Taurus changed 25 Dec 2026.) |
+| REQ-001.1 | 1 | When a character starts, is switched to or comes back from "Hide for now", it shall play its own way of appearing, and when it quits, is switched away from or is hidden, its own way of disappearing. Nothing else shall interrupt either. Choosing Quit a second time, a full-screen window, or Windows animations being off shall skip it. A Quit chosen while it is hiding or switching shall still quit. Johnny climbs out of a burrow and dives back in; Virgo walks out through a clump of wheat, and leaves by a crescent moon that fills over her and wanes to nothing. Taurus walks out of the dark through a stone gate that rises from the floor, eyes first, and leaves the same way. (23 Dec 2026; Taurus changed 25 Dec 2026.) |
 | REQ-002 | 1 | While nothing else is happening, the pet shall sometimes walk to another place on the taskbar and rest between walks. |
 | REQ-003 | 1 | When the cursor comes within 140 pixels of the pet, the pet shall stop walking until the cursor has been away for 2 seconds. |
 | REQ-004 | 1 | The system shall pass every click outside the pet's visible body, list, bubble or menu to the window underneath. |
@@ -125,6 +125,7 @@ A small original creature that lives on the Windows taskbar. It holds your last 
 | ID | Step | Requirement |
 |---|---|---|
 | REQ-050 | 1 | When the user types a thought and presses Enter, the pet shall tuck it into its pouch and save it on this PC. |
+| REQ-050.1 | 1 | The system shall not lose a saved thought, setting or answer because its file is busy, damaged or half written: it shall try a busy file again, keep a damaged one beside the new one, and replace a file only with a whole one. |
 | REQ-051 | 1 | When a thought includes a time, the system shall show the date and time it understood before the bubble closes. |
 | REQ-051.1 | 1 | The system shall understand times written as "at 3", "in 20 minutes", "tomorrow at 9" and "every hour", in the same line as the thought. |
 | REQ-051.2 | 1 | If the system cannot understand a time, then it shall say so in the bubble and offer 10 minutes, 1 hour and tomorrow morning as one-click choices. |

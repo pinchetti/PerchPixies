@@ -21,7 +21,7 @@ static class WindowsTests
     [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateDesktop(string n, IntPtr a, IntPtr b, uint f, uint access, IntPtr sa);
     [DllImport("user32", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr h);
     /// None of these needs another one, so tests/run.sh runs them side by side. "list" times things and comes after the rest there.
-    static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action> { { "cast", Casting_ }, { "bodies", Bodies_ }, { "sides", Sides }, { "clips", Clips }, { "virgo", () => Drawn_("virgo", "Virgo", 1.22, 4, true) }, { "taurus", () => Drawn_("taurus", "Taurus", 1.22, 11, false) }, { "going-johnny", () => ComingAndGoing("johnny") }, { "going-virgo", () => ComingAndGoing("virgo") }, { "going-taurus", () => ComingAndGoing("taurus") }, { "strike", Strike }, { "list", Speed } };
+    static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action> { { "cast", Casting_ }, { "bodies", Bodies_ }, { "sides", Sides }, { "figure", Figure_ }, { "clips", Clips }, { "virgo", () => Drawn_("virgo", "Virgo", 1.22, 4, true) }, { "taurus", () => Drawn_("taurus", "Taurus", 1.22, 11, false) }, { "going-johnny", () => ComingAndGoing("johnny") }, { "going-virgo", () => ComingAndGoing("virgo") }, { "going-taurus", () => ComingAndGoing("taurus") }, { "strike", Strike }, { "list", Speed } };
     static IntPtr desk; static int bad;
     static void Ok(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
@@ -140,14 +140,14 @@ static class WindowsTests
     {
         foreach (var name in new[] { "johnny", "virgo", "taurus" })
         {
-            var c = new Character("characters\\" + name); var p = new Painter(c); double t = 0; Func<string, double, bool, int[]> draw = (n, at, left) => { p.Draw(c.Get(n), new Mood { Time = t += .1, ClipTime = at, FaceLeft = left }, 1, false); return (int[])p.Out.Clone(); }; Tex card; using (var b = new Bitmap(60, 40)) { using (var g = Graphics.FromImage(b)) g.Clear(Color.White); card = Tex.From(b); }
+            var c = new Character("characters\\" + name); var p = new Painter(c); double t = 0, up = 0; Func<string, double, bool, int[]> draw = (n, at, left) => { p.Draw(c.Get(n), new Mood { Time = t += .1, ClipTime = at, FaceLeft = left, FountainUp = up }, 1, false); return (int[])p.Out.Clone(); }; Tex card; using (var b = new Bitmap(60, 40)) { using (var g = Graphics.FromImage(b)) g.Clear(Color.White); card = Tex.From(b); }
             Ok(c.Clips.Keys.All(n => { double g = p.Gap(n, false); return p.LengthOf(n) > 0 && g >= .03 - 1e-9 && g <= .14 + 1e-9; }), "REQ-028 " + name + " knows how long each movement takes and how often to be drawn");
             foreach (var n in new[] { "hold_up", "note_out", "rest" })
             {   // two painters living through the same moments, one of them with a card
                 p = new Painter(c); t = 0; for (int i = 0; i < 12; i++) draw(n, i * .1, false); var without = draw(n, 1.2, false); p = new Painter(c); t = 0; for (int i = 0; i < 12; i++) draw(n, i * .1, false); p.Card = card; var with = draw(n, 1.2, false);
                 Ok(without.SequenceEqual(with) == (n == "rest"), "REQ-043 REQ-052 " + name + (n == "rest" ? " keeps the card away at rest" : " shows the card in " + n));
             }
-            p = new Painter(c); t = 0; draw("walk", 0, false); draw("walk", .1, false); Ok(Math.Abs(p.Now - .1) < 1e-9, name + " tells how far the movement is"); p.FountainUp = 1; var wet = draw("walk", .2, false); p = new Painter(c); t = 0; draw("walk", 0, false); draw("walk", .1, false); Ok(!wet.SequenceEqual(draw("walk", .2, false)), "REQ-074 " + name + " has a fountain");
+            p = new Painter(c); t = 0; draw("walk", 0, false); draw("walk", .1, false); Ok(Math.Abs(p.Now - .1) < 1e-9, name + " tells how far the movement is"); up = 1; var wet = draw("walk", .2, false); up = 0; p = new Painter(c); t = 0; draw("walk", 0, false); draw("walk", .1, false); Ok(!wet.SequenceEqual(draw("walk", .2, false)), "REQ-074 " + name + " has a fountain");
         }
     }
 
@@ -167,6 +167,24 @@ static class WindowsTests
         double a = iron(false), z = iron(true); Ok(a < -15 && z < -15, "REQ-028.4 the iron shoulder is on the same side facing right (" + a.ToString("0") + ") and left (" + z.ToString("0") + ")");
     }
 
+    /// Nobody in particular: bones and nothing else, to check what every two-legged character gets for free.
+    sealed class Sticks : Figure
+    {
+        public Sticks(bool stout) : base(new Build { Back = stout ? 30 : 60, Wide = new[] { 10.0, 10, 10, 10, 10, 10, 10 }, Neck = 12, UpperArm = 20, Forearm = 15 }, new[] { new Wash(0x808080, 0x404040, 0xC0C0C0) }, new[] { new Wash(0xFFFFFF, 0, 0xFFFFFF) }) { }
+        protected override double Twist { get { return side * .2; } } protected override void Mixed(Wash[] w) { Colour = w[0].Base; Mixes++; } public int Colour, Mixes, Painted;
+        protected override void Paint() { Painted++; double a; V foot = new V(this[J.footNearX], -this[J.footNearY]); Bend = Knee(hip, foot, 26, 26, 4, 1, out a); Thigh = (Bend - hip).Len; Shin = (foot - Bend).Len; Upper = (nearArm.Elbow - nearArm.Shoulder).Len; Fore = (nearArm.Hand - nearArm.Elbow).Len; Top = head; Chest = On(0, .8); Was = flipped; }
+        public V Bend, Top, Chest; public double Thigh, Shin, Upper, Fore; public bool Was;
+    }
+    static void Figure_()
+    {
+        var ink = new Ink(); Func<Sticks, double, string, Sticks> pose = (f, scale, how) => { var p = Joints.Ease(); foreach (var q in how.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) p[Joints.Named[q.Split('=')[0]]] = double.Parse(q.Split('=')[1], System.Globalization.CultureInfo.InvariantCulture); ink.Begin(60, 60, scale, 30, 55); f.Draw(ink, p, new Trail(), 0, false); return f; };
+        var s = pose(new Sticks(false), 3, ""); Ok(Math.Abs(s.Upper - 20) < 1e-9 && Math.Abs(s.Fore - 15) < 1e-9 && Math.Abs(s.Thigh - 26) < 1e-9 && Math.Abs(s.Shin - 26) < 1e-9, "REQ-028.2 bones keep their length"); V paw = s.NearPaw, top = s.Top;
+        pose(s, 3, "footNearX=22 footNearY=9 hipY=44 armNear=80"); Ok(Math.Abs(s.Thigh - 26) < 1e-9 && Math.Abs(s.Shin - 26) < 1e-9 && s.NearPaw.Y < paw.Y - 10, "REQ-028.2 also in another pose"); pose(s, 3, "hipY=90"); Ok(!double.IsNaN(s.Bend.X) && !double.IsNaN(s.Bend.Y), "a foot out of reach does no harm");
+        pose(s, 3, "rootX=7 rootY=-5"); Ok(Math.Abs(s.NearPaw.X - paw.X - 7) < 1e-9 && Math.Abs(s.NearPaw.Y - paw.Y + 5) < 1e-9, "the whole body moves as one"); pose(s, 3, "headYaw=80"); Ok(s.Chest.X > pose(new Sticks(false), 3, "headYaw=-80").Chest.X + 1, "the chest turns along with the head");
+        Ok(pose(new Sticks(true), 3, "").Top.Y > top.Y + 25, "a shorter back makes a shorter figure"); s = pose(new Sticks(false), 3, ""); int large = s.Colour; pose(s, 3, "lean=3"); Ok(s.Mixes == 1 && large == 0x808080, "REQ-029.1 colours are mixed once for each size"); pose(s, 1, ""); Ok(s.Colour == 0xFFFFFF && s.Mixes == 2, "REQ-029.1 and are bolder when small");
+        foreach (var name in new[] { "virgo", "taurus" }) { var art = Bodies.Drawing(name); var p = new Character("characters\\" + name).Ease; ink.Begin(320, 320, 1, 160, 300); art.Draw(ink, p, new Trail(), 0, false); double wide = art.FarPaw.X - art.NearPaw.X; Ok(art is Figure && wide > 15 && wide < 110 && art.NearPaw.Y < -20, name + " stands on the shared bones, hands on either side"); }
+    }
+
     /// A character drawn by code: complete, quick, and never jumping from one pose to another.
     static void Drawn_(string folder, string name, double zoom, int seed, bool tallest)
     {
@@ -179,7 +197,7 @@ static class WindowsTests
         for (int n = 0; n < 40 * 60 * 30; n++)
         {
             if (n % 211 == 0) { i.CursorDistance = r.Next(4) == 0 ? 40 : 900; i.Focusing = r.Next(6) == 0; i.Hour = r.Next(5) == 0 ? 23 : 12; i.NoteOut = r.Next(8) == 0; } if (n % 397 == 0) { int e = r.Next(6); if (e == 0) b.Perform(Nudge.Stretch); else if (e == 1) b.AllDone(); else if (e == 2) b.Clicked(); else if (e == 3) b.HappyDrink(); else if (e == 4) i.NeedsYou = r.Next(2) == 0; else b.Show("tuck"); }
-            b.Tick(1 / 30.0, i); bool left = b.Facing < 0; var s = (double[])body.Step(c.Get(b.Clip), new Mood { Time = n / 30.0, ClipTime = b.ClipTime, FaceLeft = left, Look = b.Gaze == Gaze.None ? 0 : 1, GazeX = .4, GazeY = -.3 }).Clone();
+            b.Tick(1 / 30.0, i); bool left = b.Facing < 0; var s = (double[])body.Step(c.Get(b.Clip), new Mood { Time = n / 30.0, ClipTime = b.ClipTime, FaceLeft = left, Look = b.Gaze == Gaze.None ? 0 : 1, GazeX = left ? -.4 : .4, GazeY = -.3 }).Clone();
             if (was != null && left == wasLeft) foreach (var q in new[] { new { J = J.hipY, Most = 3.2 }, new { J = J.hipX, Most = 3.2 }, new { J = J.lean, Most = 7.0 }, new { J = J.bend, Most = 8.0 }, new { J = J.headTurn, Most = 9.0 }, new { J = J.headPitch, Most = 9.0 }, new { J = J.moon, Most = .14 }, new { J = J.footNearX, Most = 6.0 } }) { double d = Math.Abs(s[(int)q.J] - was[(int)q.J]) / q.Most; if (d > worst) { worst = d; where = q.J + " going from " + wasClip + " to " + b.Clip; } }
             if (s[(int)J.moon] > .9) stood++; was = s; wasLeft = left; wasClip = b.Clip;
         }

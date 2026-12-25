@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Web.Script.Serialization;
 
@@ -15,14 +14,13 @@ namespace PerchPixies.Core
         public bool Painted, ShakeOn = true; public int Size; // which of Place.Heights
         public double X = -1; public string Character = "johnny";
 
-        public static Settings Load(string file)
-        {
-            try { if (File.Exists(file)) return new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(file)) ?? new Settings(); }
-            catch (Exception) { }
-            return new Settings();
-        }
-        public void Save(string file)
-        { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllText(file, new JavaScriptSerializer().Serialize(this)); }
+        SavedFile saved;
+        public static Settings Load(string file) { var s = new Settings(); s.saved = new SavedFile(file, s.Take); return s; }
+        void Take(string text) { var was = new JavaScriptSerializer().Deserialize<Settings>(text); if (was == null) throw new FormatException(); foreach (var f in typeof(Settings).GetFields()) f.SetValue(this, f.GetValue(was)); }
+        public void Save() { saved.Write(() => new JavaScriptSerializer().Serialize(this)); }
+        /// <summary>Never saved before: the pet's first day.</summary>
+        public bool IsNew() { return saved.IsNew; }
+        public void Beat() { saved.Beat(); }
     }
 
     public enum Nudge { None, Stretch, Water, FocusDone, Thought, Task }

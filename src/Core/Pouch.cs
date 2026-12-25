@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Web.Script.Serialization;
 
@@ -12,23 +11,14 @@ namespace PerchPixies.Core
     /// <summary>The thoughts Johnny is holding, saved on this PC until they are done.</summary>
     public sealed class Pouch
     {
-        readonly string file; readonly List<Thought> held = new List<Thought>();
+        readonly SavedFile file; readonly List<Thought> held = new List<Thought>();
         public IList<Thought> Held { get { return held; } }
 
-        public Pouch(string file)
-        {
-            this.file = file;
-            if (!File.Exists(file)) return;
-            try
-            {
-                foreach (var d in new JavaScriptSerializer().Deserialize<List<Dictionary<string, object>>>(File.ReadAllText(file)))
-                    held.Add(new Thought { Text = (string)d["text"], Created = Date(d["created"]).Value, Due = Date(d["due"]), RepeatMinutes = Convert.ToInt32(d["repeat"]) });
-            }
-            catch (Exception)
-            {
-                held.Clear(); File.Delete(file + ".damaged"); File.Move(file, file + ".damaged");
-            }
-        }
+        public Pouch(string file) { this.file = new SavedFile(file, Take); }
+        /// <summary>Tries again whatever could not be read or saved.</summary>
+        public void Beat() { file.Beat(); }
+        void Take(string text)
+        { held.InsertRange(0, new JavaScriptSerializer().Deserialize<List<Dictionary<string, object>>>(text).Select(d => new Thought { Text = (string)d["text"], Created = Date(d["created"]).Value, Due = Date(d["due"]), RepeatMinutes = Convert.ToInt32(d["repeat"]) }).ToList()); }
         static DateTime? Date(object o) { return o == null ? (DateTime?)null : DateTime.ParseExact((string)o, "s", CultureInfo.InvariantCulture); }
         static string Date(DateTime? d) { return d == null ? null : d.Value.ToString("s", CultureInfo.InvariantCulture); }
 
@@ -48,6 +38,19 @@ namespace PerchPixies.Core
         }
         public void Drop(Thought t) { held.Remove(t); Save(); }
 
+        /// <summary>A thought as a card. Answered while it is out, a repeating one comes back next time; let go in the menu, it is gone for good.</summary>
+        public Card Card(Thought t)
+        {
+            return new Card
+            {
+                About = t, Nudge = Nudge.Thought, Text = t.Text, Small = now => LateNote(t, now), Name = t.Text, Stands = now => held.Contains(t) && t.Due != null && t.Due <= now,
+                InHand = new List<Choice> { new Choice("Done", now => Done(t, now), true), new Choice("10 more minutes", now => PutOff(t, now, 10)), new Choice("1 more hour", now => PutOff(t, now, 60)) },
+                InMenu = new List<Choice> { new Choice("Done, let it go", now => Drop(t), true), new Choice("Remind me in 10 minutes", now => PutOff(t, now, 10)), new Choice("Remind me in 1 hour", now => PutOff(t, now, 60)) }
+            };
+        }
+        /// <summary>Every thought held, the first due first.</summary>
+        public List<Card> Cards(DateTime now) { return held.OrderBy(t => t.Due ?? DateTime.MaxValue).Select(t => { var c = Card(t); if (t.Due != null) c.When = TimeParser.Say(t.Due.Value, t.RepeatMinutes, now); return c; }).ToList(); }
+
         public static string LateNote(Thought t, DateTime now)
         {
             if (t.Due == null || now - t.Due.Value < TimeSpan.FromMinutes(2)) return "";
@@ -55,12 +58,8 @@ namespace PerchPixies.Core
             return "This was for " + (when.StartsWith("today, ") ? when.Substring(7) : when) + ". Sorry I'm late!";
         }
 
-        void Save()
-        {
-            var rows = held.Select(t => new Dictionary<string, object> { { "text", t.Text }, { "created", Date(t.Created) }, { "due", Date(t.Due) }, { "repeat", t.RepeatMinutes } }).ToList();
-            string tmp = file + ".new"; Directory.CreateDirectory(Path.GetDirectoryName(file));
-            File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(rows));
-            if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
-        }
+        void Save() { file.Write(Text); }
+        string Text()
+        { return new JavaScriptSerializer().Serialize(held.Select(t => new Dictionary<string, object> { { "text", t.Text }, { "created", Date(t.Created) }, { "due", Date(t.Due) }, { "repeat", t.RepeatMinutes } }).ToList()); }
     }
 }
