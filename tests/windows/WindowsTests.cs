@@ -21,7 +21,7 @@ static class WindowsTests
     [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateDesktop(string n, IntPtr a, IntPtr b, uint f, uint access, IntPtr sa);
     [DllImport("user32", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr h);
     /// None of these needs another one, so tests/run.sh runs them side by side. "list" times things and comes after the rest there.
-    static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action> { { "cast", Casting_ }, { "clips", Clips }, { "virgo", () => Drawn_("virgo", "Virgo", 1.22, 4, true) }, { "taurus", () => Drawn_("taurus", "Taurus", 1.22, 11, false) }, { "going-johnny", () => ComingAndGoing("johnny") }, { "going-virgo", () => ComingAndGoing("virgo") }, { "going-taurus", () => ComingAndGoing("taurus") }, { "strike", Strike }, { "list", Speed } };
+    static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action> { { "cast", Casting_ }, { "bodies", Bodies_ }, { "clips", Clips }, { "virgo", () => Drawn_("virgo", "Virgo", 1.22, 4, true) }, { "taurus", () => Drawn_("taurus", "Taurus", 1.22, 11, false) }, { "going-johnny", () => ComingAndGoing("johnny") }, { "going-virgo", () => ComingAndGoing("virgo") }, { "going-taurus", () => ComingAndGoing("taurus") }, { "strike", Strike }, { "list", Speed } };
     static IntPtr desk; static int bad;
     static void Ok(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
@@ -135,6 +135,22 @@ static class WindowsTests
     [DllImport("user32")] static extern bool OpenClipboard(IntPtr h); [DllImport("user32")] static extern bool CloseClipboard();
     static bool LoadNow(ClipWatcher w, ClipItem i) { bool ok = false; var e = new ManualResetEvent(false); w.Load(i, r => { ok = r; e.Set(); }); e.WaitOne(3000); return ok; }
 
+    /// What the program counts on from any body, painted or drawn by code.
+    static void Bodies_()
+    {
+        foreach (var name in new[] { "johnny", "virgo", "taurus" })
+        {
+            var c = new Character("characters\\" + name); var p = new Painter(c); double t = 0; Func<string, double, bool, int[]> draw = (n, at, left) => { p.Draw(c.Get(n), new Mood { Time = t += .1, ClipTime = at, FaceLeft = left }, 1, false); return (int[])p.Out.Clone(); }; Tex card; using (var b = new Bitmap(60, 40)) { using (var g = Graphics.FromImage(b)) g.Clear(Color.White); card = Tex.From(b); }
+            Ok(c.Clips.Keys.All(n => { double g = p.Gap(n, false); return p.LengthOf(n) > 0 && g >= .03 - 1e-9 && g <= .14 + 1e-9; }), "REQ-028 " + name + " knows how long each movement takes and how often to be drawn");
+            foreach (var n in new[] { "hold_up", "note_out", "rest" })
+            {   // two painters living through the same moments, one of them with a card
+                p = new Painter(c); t = 0; for (int i = 0; i < 12; i++) draw(n, i * .1, false); var without = draw(n, 1.2, false); p = new Painter(c); t = 0; for (int i = 0; i < 12; i++) draw(n, i * .1, false); p.Card = card; var with = draw(n, 1.2, false);
+                Ok(without.SequenceEqual(with) == (n == "rest"), "REQ-043 REQ-052 " + name + (n == "rest" ? " keeps the card away at rest" : " shows the card in " + n));
+            }
+            p = new Painter(c); t = 0; draw("walk", 0, false); draw("walk", .1, false); Ok(Math.Abs(p.Now - .1) < 1e-9, name + " tells how far the movement is"); p.FountainUp = 1; var wet = draw("walk", .2, false); p = new Painter(c); t = 0; draw("walk", 0, false); draw("walk", .1, false); Ok(!wet.SequenceEqual(draw("walk", .2, false)), "REQ-074 " + name + " has a fountain");
+        }
+    }
+
     /// A character drawn by code: complete, quick, and never jumping from one pose to another.
     static void Drawn_(string folder, string name, double zoom, int seed, bool tallest)
     {
@@ -143,15 +159,17 @@ static class WindowsTests
         var unknown = c.Clips.Values.SelectMany(k => k.Tracks.Keys).Where(k => k != "follow" && !Joints.Named.ContainsKey(k)).Distinct().ToList(); Ok(unknown.Count == 0, "every movement names a real joint " + string.Join(" ", unknown));
         var st = c.Get("stretch"); string said = string.Join(" ", st.Say.Select(s => s.Value)).ToLower(); Ok(said.Contains("neck") && said.Contains("back") && said.Contains("arms"), "REQ-072.1 the stretch covers neck, back and arms");
         // real brain, forty minutes of odd events, thirty steps a second: the hips, head and back may never leap
-        var b = new Brain(new Random(seed)) { Length = c.LengthOf, Idles = c.Idles, X = 700 }; var i = new BrainIn { CursorDistance = 900, Animations = true, FloorLeft = 0, FloorRight = 1500, Hour = 12, WalkSpeed = 34 }; var body = c.Body; var step = typeof(CodeBody).GetMethod("Step", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); var r = new Random(9); double worst = 0; string where = ""; double[] was = null; bool wasLeft = false; string wasClip = ""; int stood = 0;
+        var b = new Brain(new Random(seed)) { Length = p.LengthOf, Idles = c.Idles, X = 700 }; var i = new BrainIn { CursorDistance = 900, Animations = true, FloorLeft = 0, FloorRight = 1500, Hour = 12, WalkSpeed = 34 }; var body = new CodeBody(c, Bodies.Drawing(folder)); var r = new Random(9); double worst = 0; string where = ""; double[] was = null; bool wasLeft = false; string wasClip = ""; int stood = 0;
         for (int n = 0; n < 40 * 60 * 30; n++)
         {
-            if (n % 211 == 0) { i.CursorDistance = r.Next(4) == 0 ? 40 : 900; i.Focusing = r.Next(6) == 0; i.Hour = r.Next(5) == 0 ? 23 : 12; i.NoteOut = r.Next(8) == 0; } if (n % 397 == 0) { int e = r.Next(6); if (e == 0) b.Perform(Nudge.Stretch); else if (e == 1) b.AllDone(); else if (e == 2) b.Clicked(); else if (e == 3) b.HappyDrink(); else if (e == 4) b.NeedsYou(r.Next(2) == 0); else b.Show("tuck"); }
-            b.Tick(1 / 30.0, i); bool left = b.Facing < 0; step.Invoke(body, new object[] { c.Get(b.Clip), new Mood { Time = n / 30.0, ClipTime = b.ClipTime, FaceLeft = left, Look = b.Gaze == Gaze.None ? 0 : 1, GazeX = .4, GazeY = -.3 } }); var s = (double[])body.Shown.Clone();
+            if (n % 211 == 0) { i.CursorDistance = r.Next(4) == 0 ? 40 : 900; i.Focusing = r.Next(6) == 0; i.Hour = r.Next(5) == 0 ? 23 : 12; i.NoteOut = r.Next(8) == 0; } if (n % 397 == 0) { int e = r.Next(6); if (e == 0) b.Perform(Nudge.Stretch); else if (e == 1) b.AllDone(); else if (e == 2) b.Clicked(); else if (e == 3) b.HappyDrink(); else if (e == 4) i.NeedsYou = r.Next(2) == 0; else b.Show("tuck"); }
+            b.Tick(1 / 30.0, i); bool left = b.Facing < 0; var s = (double[])body.Step(c.Get(b.Clip), new Mood { Time = n / 30.0, ClipTime = b.ClipTime, FaceLeft = left, Look = b.Gaze == Gaze.None ? 0 : 1, GazeX = .4, GazeY = -.3 }).Clone();
             if (was != null && left == wasLeft) foreach (var q in new[] { new { J = J.hipY, Most = 3.2 }, new { J = J.hipX, Most = 3.2 }, new { J = J.lean, Most = 7.0 }, new { J = J.bend, Most = 8.0 }, new { J = J.headTurn, Most = 9.0 }, new { J = J.headPitch, Most = 9.0 }, new { J = J.moon, Most = .14 }, new { J = J.footNearX, Most = 6.0 } }) { double d = Math.Abs(s[(int)q.J] - was[(int)q.J]) / q.Most; if (d > worst) { worst = d; where = q.J + " going from " + wasClip + " to " + b.Clip; } }
             if (s[(int)J.moon] > .9) stood++; was = s; wasLeft = left; wasClip = b.Clip;
         }
         Ok(worst < 1, "REQ-028.2 " + name + ": no pose ever jumps (largest step " + (worst * 100).ToString("0") + "% of the limit, " + where + ")"); Ok(stood > 100, name + " did sit down along the way");
+        Ok(Joints.All.Select(q => (int)q.Id).SequenceEqual(Enumerable.Range(0, (int)J.Count)), "REQ-028.2 every joint has its one row"); Ok(Joints.All.All(q => q.Turn.Twin == null || Joints.All[(int)q.Turn.Twin].Turn.Twin == q.Id), "REQ-028.2 joints that change places on a turn come in pairs");
+        var wider = c.Clips.Values.SelectMany(k => k.Tracks).Where(k => Joints.Named.ContainsKey(k.Key) && Joints.All[Joints.Named[k.Key]].Range == Range.One && k.Value.Any(q => Math.Abs(q[1]) > 3)).Select(k => k.Key).Distinct().ToList(); Ok(wider.Count == 0, "joints said to run from 0 to 1 do " + string.Join(" ", wider));
         // turning round: hips and hair must be in the same place on screen just before and after the mirror flips
         var v = Joints.Ease(); v[(int)J.hipX] = 3; v[(int)J.headYaw] = 20; var o = (double[])v.Clone(); Joints.Swap(v); Ok(v[(int)J.hipX] == -3 && v[(int)J.headYaw] == -20 && v[(int)J.behind] == -1, "REQ-028.2 turning round mirrors her exactly"); Joints.Swap(v); Ok(v.Zip(o, (x, y) => Math.Abs(x - y)).Max() < 1e-9, "turning twice brings her back");
         double zc, zj; int pc = Place.PixelSize(240, 0, (int)Math.Round(c.Height / c.Grow), out zc), pj = Place.PixelSize(240, 0, john.Height, out zj); double taller = c.Height * pc * zc / (john.Height * pj * zj); if (tallest) Ok(Math.Abs(taller - 1.1) < .01, "REQ-029.1 " + name + " stands 10% taller than the chosen size"); else Ok(taller > 1.05, "REQ-029.1 " + name + " is bigger than Johnny (" + taller.ToString("0.00") + " of him)");
@@ -167,7 +185,7 @@ static class WindowsTests
         foreach (var from in new[] { "rest", "idle_sit", "walk" }) foreach (bool left in new[] { false, true })
         {
             var c = new Character("characters\\" + name); var p = new Painter(c) { Zoom = name == "johnny" ? 1.15 : 1.22 }; double t = 0, worst = 0; Func<int> seen = () => p.Out.Count(x => (x >> 24 & 255) > 20); Action<string, double> show = (n, at) => { var w = Stopwatch.StartNew(); p.Draw(c.Get(n), new Mood { Time = t += .1, ClipTime = at, FaceLeft = left }, 1, false); if (t > .3) worst = Math.Max(worst, w.Elapsed.TotalMilliseconds); };
-            show("attention", 0); show("appear", 0); int before = seen(); double len = c.LengthOf("appear"); for (double u = .1; u <= len; u += .1) show("appear", u); int came = seen(); for (double u = 0; u < 2; u += .1) show(from, u); int whole = seen(); len = c.LengthOf("disappear"); for (double u = 0; u < len; u += .1) show("disappear", u); int most = seen(); show("disappear", len); int after = seen();
+            show("attention", 0); show("appear", 0); int before = seen(); double len = p.LengthOf("appear"); for (double u = .1; u <= len; u += .1) show("appear", u); int came = seen(); for (double u = 0; u < 2; u += .1) show(from, u); int whole = seen(); len = p.LengthOf("disappear"); for (double u = 0; u < len; u += .1) show("disappear", u); int most = seen(); show("disappear", len); int after = seen();
             show("appear", 0); int again = seen(); Ok(before == 0 && after == 0 && again == 0 && came > whole / 2 && whole > 1000, "REQ-001.1 " + name + " comes from nothing and leaves nothing, from " + from + (left ? " facing left" : "") + " (" + before + ", " + came + ", " + after + "; slowest drawing " + worst.ToString("0") + " ms)");
         }
     }

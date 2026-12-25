@@ -26,7 +26,7 @@ namespace PerchPixies.Shell
         void Build()
         {
             var s = a.Set; m.Items.Clear(); Func<Action, Action> keep = x => () => { x(); a.Save(); };
-            m.Items.Add(a.Care.Focusing ? Item("Stop &focusing (" + Math.Ceiling(a.Care.FocusLeft / 60) + " min left)", a.Care.StopFocus) : Item("&Focus for " + s.FocusMinutes + " minutes", a.Care.StartFocus));
+            m.Items.Add(a.Waiting.Focusing ? Item("Stop &focusing (" + Math.Ceiling(a.Waiting.FocusLeft / 60) + " min left)", a.Waiting.StopFocus) : Item("&Focus for " + s.FocusMinutes + " minutes", a.Waiting.StartFocus));
             m.Items.Add(Item("I had a &drink", a.HadDrink)); m.Items.Add(Item("I had a &stretch", a.HadStretch)); m.Items.Add(new ToolStripSeparator());
             m.Items.Add(Item("&New thought…", a.NewThought));
             var held = a.Pouch.Held.OrderBy(t => t.Due ?? DateTime.MaxValue).ToList();
@@ -37,7 +37,7 @@ namespace PerchPixies.Shell
                 Times("Focus for", s.FocusMinutes, new[] { 10, 15, 20, 25, 30, 45, 60 }, n => s.FocusMinutes = n), Times("Stretch every", s.StretchMinutes, new[] { 30, 45, 60, 90, 120 }, n => s.StretchMinutes = n), Times("Water every", s.WaterMinutes, new[] { 30, 45, 60, 90, 120 }, n => s.WaterMinutes = n)));
             m.Items.Add(Group("&Who", a.Everyone().Select(n => (ToolStripItem)Item(char.ToUpper(n[0]) + n.Substring(1), () => a.Become(n), n == s.Character)).ToArray()));
             var shake = a.Strikes ? new ToolStripItem[] { Item("Shake the screen when " + a.Name + " hits it", keep(() => s.ShakeOn = !s.ShakeOn), s.ShakeOn), new ToolStripSeparator() } : new ToolStripItem[0];
-            var looks = a.DrawnByCode ? new ToolStripItem[0] : new ToolStripItem[] { Item("Pixel art", keep(() => s.Painted = false), !s.Painted), Item("Painted", keep(() => s.Painted = true), s.Painted), new ToolStripSeparator() };
+            var looks = a.OneLook ? new ToolStripItem[0] : new ToolStripItem[] { Item("Pixel art", keep(() => s.Painted = false), !s.Painted), Item("Painted", keep(() => s.Painted = true), s.Painted), new ToolStripSeparator() };
             m.Items.Add(Group("L&ook and shortcut", looks.Concat(shake).Concat(new ToolStripItem[] { Item("Small", keep(() => s.Size = 1), s.Size == 1), Item("Medium", keep(() => s.Size = 0), s.Size <= 0), Item("Large", keep(() => s.Size = 2), s.Size == 2), Item("Very large", keep(() => s.Size = 3), s.Size >= 3), new ToolStripSeparator(),
                 Item("Open the list with Ctrl + right-click", keep(() => s.Combo = MouseCombo.CtrlRight), s.Combo == MouseCombo.CtrlRight), Item("Ctrl + Shift + right-click", keep(() => s.Combo = MouseCombo.CtrlShiftRight), s.Combo == MouseCombo.CtrlShiftRight), Item("Ctrl + middle click", keep(() => s.Combo = MouseCombo.CtrlMiddle), s.Combo == MouseCombo.CtrlMiddle), Item("Only Ctrl+Alt+V", keep(() => s.Combo = MouseCombo.Off), s.Combo == MouseCombo.Off) }).ToArray()));
             m.Items.Add(Item("&Hide for now", a.HideForNow)); m.Items.Add(Item("&Quit " + a.Name, a.Quit));

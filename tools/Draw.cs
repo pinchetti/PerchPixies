@@ -18,7 +18,7 @@ static class DrawTool
             for (int i = 0; i < n; i++)
             {
                 var plus = a[i + 4].Split('+'); string extra = plus.Length > 1 ? plus[1] : ""; var s = plus[0].Split('@');
-                p.FountainUp = extra.Contains("f") ? 1 : 0; p.FountainSide = extra.Contains("b") ? -1 : 1; p.Jet = extra.Contains("1") ? 1 : extra.Contains("2") ? 2 : 0; p.CardSpot = s[0]; p.Card = extra.Contains("c") ? Note() : null; double t = 0.5, gx = 0, gy = 0; int look = 0;
+                p.FountainUp = extra.Contains("f") ? 1 : 0; p.FountainSide = extra.Contains("b") ? -1 : 1; p.Jet = extra.Contains("1") ? 1 : extra.Contains("2") ? 2 : 0; p.Card = extra.Contains("c") ? Note() : null; double t = 0.5, gx = 0, gy = 0; int look = 0;
                 if (s.Length > 1) { var q = s[1].Split(':'); t = double.Parse(q[0]); if (q.Length > 1) { var z = q[1].Split(','); gx = double.Parse(z[0]); gy = double.Parse(z[1]); look = 1; } }
                 p.Draw(c.Get(s[0]), new Mood { Time = t, ClipTime = t, GazeX = gx, GazeY = gy, Look = look }, k, painted);
                 var hd = GCHandle.Alloc(p.Out, GCHandleType.Pinned);

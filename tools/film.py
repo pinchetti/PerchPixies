@@ -4,7 +4,7 @@ from PIL import Image
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 csc = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if "--built" not in sys.argv:
-    subprocess.check_call([csc, "/nologo", "/unsafe", "/optimize+", "/platform:x64", "/r:System.Web.Extensions.dll", r"/out:build\film.exe", r"tools\Film.cs", r"src\Shell\Character.cs", r"src\Shell\Painter.cs", r"src\Shell\Stage.cs", r"/recurse:src\Core\*.cs"])
+    subprocess.check_call([csc, "/nologo", "/unsafe", "/optimize+", "/platform:x64", "/r:System.Web.Extensions.dll", r"/out:build\film.exe", r"tools\Film.cs", r"src\Shell\Character.cs", r"src\Shell\Painter.cs", r"src\Shell\Canvas.cs", r"src\Shell\Body.cs", r"src\Shell\Puppet.cs", r"src\Shell\Stage.cs", r"/recurse:src\Shell\CodeDrawn\*.cs", r"/recurse:src\Core\*.cs"])
 d = tempfile.mkdtemp(); subprocess.check_call([r"build\film.exe", d, sys.argv[1], "2"] + (["painted"] if "--painted" in sys.argv else []))
 f = [Image.open(p).convert("RGB") for p in sorted(glob.glob(d + "/*.png"))]
 pal = Image.new("RGB", (f[0].width, f[0].height * 3)); [pal.paste(f[len(f) * i // 3], (0, f[0].height * i)) for i in range(3)]

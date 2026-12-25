@@ -2,7 +2,7 @@ using System; using System.Drawing; using System.Drawing.Imaging; using System.G
 /// <summary>Draws code-only poses while designing. Usage: sketch.exe out.png columns scale "joint=value joint=value" ... (set DRAWN=taurus for a character other than Virgo)</summary>
 static class Sketch
 {
-    static ICodeDrawn Drawn() { string n = Environment.GetEnvironmentVariable("DRAWN"); return string.IsNullOrEmpty(n) || n == "virgo" ? new Virgo() : Character.Drawing(n); }
+    static ICodeDrawn Drawn() { string n = Environment.GetEnvironmentVariable("DRAWN"); return string.IsNullOrEmpty(n) || n == "virgo" ? new Virgo() : Bodies.Drawing(n); }
     static void Main(string[] a)
     {
         int cols = int.Parse(a[1]); double s = double.Parse(a[2], CultureInfo.InvariantCulture); int w = (int)(204 * s), h = (int)(175 * s), n = a.Length - 3; var v = Drawn(); var at = new Character("characters\\" + (Environment.GetEnvironmentVariable("DRAWN") ?? "virgo")).Ease; double W0 = double.Parse(Environment.GetEnvironmentVariable("WIDE") ?? "204"), H0 = double.Parse(Environment.GetEnvironmentVariable("TALL") ?? "175"); w = (int)(W0 * s); h = (int)(H0 * s); var ink = new Ink(); var px = new int[w * h];

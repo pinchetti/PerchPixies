@@ -5,11 +5,11 @@ namespace PerchPixies.Core
 {
     public enum Gaze { None, Cursor, Window }
 
-    /// <summary>What the pet can sense on each tick.</summary>
+    /// <summary>What the pet can sense on each tick. CursorX, CursorY and WindowX are in art units from between his feet, right and up (see Place).</summary>
     public sealed class BrainIn
     {
-        public double CursorDistance, FloorLeft, FloorRight, DragX, DragHeight, WalkSpeed = 40, NearPixels = 140;
-        public bool CursorLeaving, Hover, Animations, Focusing, NoteOut, HoldingItem, Dragging, AgentsBusy; public int Hour; public bool NightOn = true;
+        public double CursorDistance, CursorX, CursorY = 98, WindowX, FloorLeft, FloorRight, DragX, DragHeight, WalkSpeed = 40, NearPixels = 140;
+        public bool CursorLeaving, Hover, Animations, Focusing, NoteOut, HoldingItem, Dragging, AgentsBusy, NeedsYou; public int Hour; public bool NightOn = true;
     }
 
     /// <summary>Chooses what the pet does. Knows clip names, never pictures, so any character can fill them in.</summary>
@@ -20,17 +20,23 @@ namespace PerchPixies.Core
         public string[] Idles = { "idle_look", "idle_sway", "idle_scratch", "idle_hop", "idle_sit", "idle_pushups" };
 
         readonly Random rnd; readonly Queue<string> shows = new Queue<string>();
-        Water water; double waterT, showT, near = 99, alone, restT, idleT = 3, glanceIn, glanceT, windowT, windowQuiet, yawnIn, fall, walkTo; string show, idle, lastIdle; bool walking, needsYou, falling;
+        Water water; double waterT, showT, near = 99, alone, restT, idleT = 3, glanceIn, glanceT, windowT, windowQuiet, yawnIn, fall, walkTo; string show, idle, lastIdle; bool walking, falling;
 
-        public double X, Height, ManeLift, HoverLift; public int Facing = 1;
+        public double X, Height, ManeLift, HoverLift; public int Facing = 1; // Facing: 1 to the right
         public string Clip { get; private set; }
         public double ClipTime { get; private set; }
         public Gaze Gaze { get; private set; }
         public bool Still { get; private set; }
+        /// <summary>Where the eyes point: -1 to 1, ahead and down. Lean tips the whole head after them.</summary>
+        public double GazeX { get; private set; } public double GazeY { get; private set; } public double Lean { get; private set; }
+        /// <summary>The look to draw instead of Clip, for a character that has one: far enough up to show the underside of the jaw (REQ-020.1).</summary>
+        public string Look { get; private set; }
+        /// <summary>The side the fountain stands on: it comes up behind him and sprays his head; once he turns round it is in front (REQ-074).</summary>
+        public int FountainSide { get; private set; }
         public Func<string, double> Length = DefaultLength;
         public event Action DrinkFinished = delegate { };
 
-        public Brain(Random r) { rnd = r; Clip = "rest"; restT = Between(8, 25); glanceIn = Between(5, 20); yawnIn = Between(20, 60); }
+        public Brain(Random r) { rnd = r; Clip = "rest"; FountainSide = 1; restT = Between(8, 25); glanceIn = Between(5, 20); yawnIn = Between(20, 60); }
         double Between(double a, double b) { return a + rnd.NextDouble() * (b - a); }
         public static bool IsNight(int hour) { return hour >= 22 || hour < 6; }
         static double DefaultLength(string c)
@@ -69,7 +75,6 @@ namespace PerchPixies.Core
         /// <summary>Whether something is being acted out, so the next waiting reminder should hold on.</summary>
         public bool Busy { get { return Passing || show != null || shows.Count > 0 || Fountain || water == Water.Happy; } }
         public void AllDone() { shows.Enqueue("all_done"); }
-        public void NeedsYou(bool on) { needsYou = on; }
         public void Show(string clip) { shows.Enqueue(clip); }
         public void Clicked() { if (Passing) return; show = "clicked"; showT = 0; }
         public void Petted() { if (show == null && !Passing) { show = "petted"; showT = 0; } }
@@ -81,8 +86,8 @@ namespace PerchPixies.Core
             bool close = i.CursorDistance <= i.NearPixels;
             near = close ? 0 : near + dt; alone = close || i.Dragging ? 0 : alone + dt;
             HoverLift = i.Hover ? Math.Min(1, HoverLift + dt * 8) : Math.Max(0, HoverLift - dt * 4);
-            if (i.Hover) needsYou = false;
             windowQuiet -= dt; windowT -= dt; waterT += dt;
+            if (close && !i.Dragging && !Fountain && Clip != "walk") Face(i.CursorX);
             Glance(dt, i, close);
             AdvanceWater();
 
@@ -91,8 +96,33 @@ namespace PerchPixies.Core
 
             bool eyes = close && Clip != "asleep";
             Gaze = Passing ? Gaze.None : eyes || glanceT > 0 ? Gaze.Cursor : windowT > 0 ? Gaze.Window : Gaze.None;
-            double mood = needsYou || Clip == "needs_you" || Clip == "note_out" ? 1 : Thirsty && water <= Water.Droopy ? -1 : Clip == "asleep" ? -0.5 : close ? 0.35 : 0;
+            LookAt(i); PlaceFountain();
+            double mood = i.NeedsYou || Clip == "needs_you" || Clip == "note_out" ? 1 : Thirsty && water <= Water.Droopy ? -1 : Clip == "asleep" ? -0.5 : close ? 0.35 : 0;
             ManeLift += (mood - ManeLift) * (1 - Math.Exp(-dt * 2.5));
+        }
+
+        /// <summary>Turns towards something, unless it is right above him.</summary>
+        void Face(double x) { if (Math.Abs(x) > 34) Facing = x > 0 ? 1 : -1; }
+        const double Eyes = 98, Ahead = 6;
+        void LookAt(BrainIn i)
+        {
+            if (Gaze == Gaze.None) { GazeX = GazeY = Lean = 0; Look = null; return; }
+            double x = Gaze == Gaze.Window ? i.WindowX : i.CursorX, up = (Gaze == Gaze.Window ? Eyes + 60 : i.CursorY) - Eyes; if (Clip == "curious") Face(x - Facing * Ahead);
+            x -= Facing * Ahead; GazeX = Math.Tanh(x / 90) * Facing; GazeY = Math.Tanh(-up / 90); Lean = 0; if (Clip != "attention" && Clip != "curious") { Look = null; return; }
+            // near the cursor, or glancing at it, his whole head goes
+            double angle = Math.Atan2(up, Math.Max(.5, Math.Abs(x))) * 180 / Math.PI; Look = Math.Abs(x) < 30 && Math.Abs(up) < 30 ? null : LookFor(angle, Look);
+            Lean = Look == "look_up" ? (75 - angle) * .2 : Look == "look_upish" ? (40 - angle) * .35 : Look == "look_down" ? (-45 - angle) * .15 : 0;
+        }
+        /// <summary>Which way to look, from the angle to the cursor in degrees (up is positive). Sticks a little, so he does not flicker between two looks.</summary>
+        static string LookFor(double angle, string now)
+        {
+            double up = now == "look_up" ? 52 : 60, ish = now == "look_upish" || now == "look_up" ? 18 : 25, down = now == "look_down" ? -22 : -30;
+            return angle >= up ? "look_up" : angle >= ish ? "look_upish" : angle <= down ? "look_down" : null;
+        }
+        void PlaceFountain()
+        {
+            if (Clip == "sprayed" && ClipTime < .1) FountainSide = -Facing; else if (Clip == "drink" && !Fountain && ClipTime < .1) FountainSide = Facing;
+            if (Clip == "drink" && Fountain || Clip == "turn" && ClipTime > .34) Facing = FountainSide;
         }
 
         void Glance(double dt, BrainIn i, bool close)
@@ -139,7 +169,7 @@ namespace PerchPixies.Core
             if (show == null && shows.Count > 0) { show = shows.Dequeue(); showT = 0; }
             if (show != null) { showT += dt; if (showT <= Length(show)) return Stop(show); show = null; }
             if (i.NoteOut) return Stop("note_out");
-            if (needsYou) return Stop("needs_you");
+            if (i.NeedsYou) return Stop("needs_you");
             if (close) return Stop("attention");
             if (water == Water.Droopy) return Stop("droopy");
             if (i.Focusing) return Stop("work");

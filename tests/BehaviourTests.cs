@@ -59,7 +59,7 @@ public static class BrainTests
     [Covers("REQ-065")] public static void waits_while_someone_works()
     {
         var w = new World(); w.I.AgentsBusy = true; w.Run(3); var seen = new HashSet<string>(); w.Run(300, () => seen.Add(w.B.Clip)); Check.True(seen.Contains("waiting") && !seen.Contains("walk") && !seen.Any(s => s.StartsWith("idle_")), "stays on the seat: " + string.Join(" ", seen));
-        w.I.CursorDistance = 20; w.Run(2); Check.True(w.B.Clip.StartsWith("attention"), "the cursor still gets attention: " + w.B.Clip); w.I.CursorDistance = 900; w.B.NeedsYou(true); w.Run(6); Check.Is("needs_you", w.B.Clip, "a question comes first"); w.B.NeedsYou(false);
+        w.I.CursorDistance = 20; w.Run(2); Check.True(w.B.Clip.StartsWith("attention"), "the cursor still gets attention: " + w.B.Clip); w.I.CursorDistance = 900; w.I.NeedsYou = true; w.Run(6); Check.Is("needs_you", w.B.Clip, "a question comes first"); w.I.NeedsYou = false;
         w.I.AgentsBusy = false; seen.Clear(); w.Run(300, () => seen.Add(w.B.Clip)); Check.True(seen.Contains("walk"), "gets up afterwards");
     }
     [Covers("REQ-002")] public static void walks_sometimes_and_rests_between()
@@ -78,6 +78,26 @@ public static class BrainTests
     }
     [Covers("REQ-020.1")] public static void stands_to_attention_and_watches_when_close()
     { var w = new World(); w.I.CursorDistance = 139; w.Run(0.1); w.Run(10, () => { Check.Is(Gaze.Cursor, w.B.Gaze, "eyes on the cursor the whole time"); Check.Is("attention", w.B.Clip, "to attention"); }); }
+    /// Cursor at an angle from his eyes, near enough to be watched
+    static void Aim(World w, double degrees, double side = 1) { double a = degrees * Math.PI / 180; w.I.CursorDistance = 50; w.I.CursorX = side * (6 + 200 * Math.Cos(a)); w.I.CursorY = 98 + 200 * Math.Sin(a); w.Run(.2); }
+    [Covers("REQ-020.1")] public static void looks_far_up_and_down()
+    {
+        var w = new World(); Aim(w, 85); Check.Is("look_up", w.B.Look, "cursor above"); Check.True(w.B.GazeY < -.8, "eyes up"); Aim(w, 56); Check.Is("look_up", w.B.Look, "no flicker at the edge"); Aim(w, 40); Check.Is("look_upish", w.B.Look, "above and to the side"); Aim(w, 56); Check.Is("look_upish", w.B.Look, "no flicker coming back");
+        Aim(w, 0); Check.Is(null, w.B.Look, "level"); Check.True(w.B.GazeX > .8, "straight ahead"); Aim(w, -50); Check.Is("look_down", w.B.Look, "below"); w.I.CursorX = 6; w.I.CursorY = 98; w.Run(.2); Check.Is(null, w.B.Look, "on his nose"); w.I.CursorDistance = 900; w.Run(5); Check.True(w.B.Look == null && w.B.GazeY == 0 && w.B.Lean == 0, "looks away again");
+    }
+    [Covers("REQ-020.1")] public static void turns_to_face_the_cursor()
+    {
+        var w = new World(); Aim(w, 0, -1); Check.Is(-1, w.B.Facing, "to the left"); Check.True(w.B.GazeX > .8, "which is ahead of him now"); w.I.CursorX = 20; w.Run(.2); Check.Is(-1, w.B.Facing, "does not dither right above him"); Aim(w, 0); Check.Is(1, w.B.Facing, "to the right");
+        w.I.Dragging = true; w.I.CursorX = -200; w.Run(.2); Check.Is(1, w.B.Facing, "not while carried");
+    }
+    [Covers("REQ-020.3")] public static void turns_to_a_new_window()
+    { var w = new World(); w.I.WindowX = -600; w.B.WindowOpened(); w.Run(.3); Check.Is("curious", w.B.Clip, "curious"); Check.Is(-1, w.B.Facing, "looks that way"); Check.True(w.B.GazeX > .9 && w.B.GazeY < 0, "eyes there, and up a little"); }
+    [Covers("REQ-074")] public static void the_fountain_starts_behind_and_ends_in_front()
+    {
+        var w = new World(); int side = 0, before = w.B.Facing; w.B.Perform(Nudge.Water); w.Run(320, () => { if (w.B.Clip == "sprayed") { side = w.B.FountainSide; Check.Is(-before, side, "behind him"); Check.Is(before, w.B.Facing, "back turned"); } });
+        Check.True(side != 0, "sprayed"); w.I.CursorDistance = 40; w.I.CursorX = -side * 200; w.Run(2, () => Check.Is(side, w.B.Facing, "turned to it, whatever the cursor does"));
+        var v = new World(); v.B.HappyDrink(); v.Run(1); Check.Is(v.B.Facing, v.B.FountainSide, "asked for: in front at once");
+    }
     [Covers("REQ-020")] public static void minds_its_own_business_when_far()
     { var w = new World(3); double looking = 0, n = 0; w.Run(300, () => { n++; if (w.B.Gaze == Gaze.Cursor) looking++; }); Check.Is(0.0, looking, "a still, distant cursor is never followed"); }
     [Covers("REQ-020.2")] public static void curious_glances_as_the_cursor_leaves()
@@ -124,10 +144,6 @@ public static class BrainTests
     { var w = new World(); w.B.Perform(Nudge.Stretch); w.Run(0.2); Check.Is("stretch", w.B.Clip, "stretching"); w.Run(8); Check.True(w.B.Clip != "stretch", "ends"); }
     [Covers("REQ-070")] public static void works_during_focus()
     { var w = new World(); w.I.Focusing = true; w.Run(2); w.Run(60, () => Check.Is("work", w.B.Clip, "head down")); w.I.Focusing = false; w.B.Perform(Nudge.FocusDone); w.Run(0.2); Check.Is("focus_done", w.B.Clip, "shows it is done"); }
-    [Covers("REQ-060 REQ-062")] public static void waves_until_hovered()
-    { var w = new World(); w.B.NeedsYou(true); w.Run(1); w.Run(60, () => Check.Is("needs_you", w.B.Clip, "waves")); w.I.CursorDistance = 0; w.I.Hover = true; w.Run(0.2); w.I.CursorDistance = 900; w.I.Hover = false; w.Run(3); Check.True(w.B.Clip != "needs_you", "stops once hovered"); }
-    [Covers("REQ-060")] public static void stops_waving_when_the_session_carries_on()
-    { var w = new World(); w.B.NeedsYou(true); w.Run(1); w.B.NeedsYou(false); w.Run(0.2); Check.True(w.B.Clip != "needs_you", "stops"); }
     [Covers("REQ-061")] public static void a_short_all_done()
     { var w = new World(); w.B.AllDone(); w.Run(0.2); Check.Is("all_done", w.B.Clip, "celebrates"); w.Run(5); Check.True(w.B.Clip != "all_done", "short"); }
     [Covers("REQ-052")] public static void holds_the_note_out_until_answered()
@@ -144,24 +160,101 @@ public static class BrainTests
     [Covers("REQ-007 REQ-001")] public static void dropped_past_the_edge_lands_inside()
     { var w = new World(); w.I.Dragging = true; w.I.DragX = 2100; w.I.DragHeight = 50; w.Run(0.1); w.I.Dragging = false; w.Run(3); Check.True(w.B.X <= 1500, "inside the taskbar"); }
     [Covers("REQ-027")] public static void the_mane_shows_the_mood()
-    { var w = new World(); w.Run(2); double rest = w.B.ManeLift; w.B.Perform(Nudge.Water); w.Run(5); Check.True(w.B.ManeLift < rest - 0.3, "droops when thirsty"); var v = new World(); v.B.NeedsYou(true); v.Run(3); Check.True(v.B.ManeLift > rest + 0.2, "lifts when it wants attention"); }
+    { var w = new World(); w.Run(2); double rest = w.B.ManeLift; w.B.Perform(Nudge.Water); w.Run(5); Check.True(w.B.ManeLift < rest - 0.3, "droops when thirsty"); var v = new World(); v.I.NeedsYou = true; v.Run(3); Check.True(v.B.ManeLift > rest + 0.2, "lifts when it wants attention"); }
 }
 
-public static class HiddenTests
+/// The reminders, the pouch, the sessions and the brain together, joined the way the program joins them.
+public static class WaitingTests
 {
+    class Desk : IDisposable
+    {
+        readonly string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pp-wait-" + Guid.NewGuid().ToString("N") + ".json");
+        public Settings S = new Settings(); public Pouch P; public Waiting W; public Brain B = new Brain(new Random(1)) { X = 700 }; public DateTime Now = new DateTime(2026, 12, 23, 9, 0, 0); public bool Hidden, On, Moving, Locked;
+        public BrainIn I = new BrainIn { CursorDistance = 900, Animations = true, FloorLeft = 0, FloorRight = 1500, Hour = 12 }; public List<string> Clips = new List<string>(), Said = new List<string>(); public List<Nudge> Acted = new List<Nudge>();
+        public Desk() { P = new Pouch(file); W = new Waiting(S, P); B.DrinkFinished += W.HadDrink; }
+        public void Run(double seconds)
+        {
+            for (int n = 0; n < seconds; n++)
+            {
+                Now = Now.AddSeconds(1); W.Beat(1, 0, Locked, Now); I.Focusing = W.Focusing; if (!W.Thirsty && B.Thirsty && !B.Fountain) B.ForgetWater();
+                if (Hidden) { W.Hide(); B.Tick(0, I); continue; }
+                for (int k = 0; k < 10; k++)
+                {
+                    I.CursorDistance = On ? 0 : 900; I.Hover = On; string s = W.Looked(On, Moving); if (s != "") Said.Add(s); I.NeedsYou = W.NeedsYou; I.NoteOut = W.Out != null;
+                    var a = W.Next(!B.Busy, Now); if (a != Nudge.None) { Acted.Add(a); B.Perform(a); } B.Tick(.1, I); if (Clips.Count == 0 || Clips.Last() != B.Clip) Clips.Add(B.Clip);
+                }
+            }
+        }
+        public void Hook(string e, string project = "demo") { W.Heard(e + "|C:\\a\\" + project + "|" + project, Now); }
+        public List<Symbol> Symbols() { var seen = new List<Symbol>(); for (double t = 0; t < 12; t += .1) { var s = W.SymbolAt(t); if (seen.Count == 0 || seen.Last() != s) seen.Add(s); } return seen; }
+        public void Dispose() { System.IO.File.Delete(file); }
+    }
+
+    [Covers("REQ-060 REQ-062")] public static void waves_until_looked_at()
+    {
+        using (var d = new Desk())
+        {
+            d.Hook("Notification"); d.Run(60); Check.Is("needs_you", d.B.Clip, "waves"); Check.Is(0, d.Said.Count, "keeps the name for when it is looked at");
+            d.On = d.Moving = true; d.Run(1); Check.Is("demo needs you", string.Join(",", d.Said), "names the project once"); d.On = false; d.Run(4); Check.True(d.B.Clip != "needs_you", "then stops");
+        }
+    }
+    [Covers("REQ-060 REQ-062")] public static void waves_even_with_the_cursor_left_lying_on_it()
+    {
+        using (var d = new Desk())
+        {
+            d.On = true; d.Run(5); d.Hook("Notification"); d.Clips.Clear(); d.Run(30); Check.Is("needs_you", string.Join(",", d.Clips), "waves the whole time"); Check.Is(0, d.Said.Count, "nobody is looking yet");
+            d.Moving = true; d.Run(1); Check.Is("demo needs you", string.Join(",", d.Said), "the cursor moves: says who"); d.Run(3); Check.Is("attention", d.B.Clip, "and stops waving");
+        }
+    }
+    [Covers("REQ-006 REQ-060")] public static void a_wave_outlasts_a_full_screen_window()
+    { using (var d = new Desk()) { d.On = d.Moving = true; d.Run(3); d.Hidden = true; d.Run(2); d.Hook("Notification"); d.Run(60); d.On = d.Moving = false; d.Hidden = false; d.Run(2); Check.Is("needs_you", d.B.Clip, "still wants an answer afterwards"); } }
+    [Covers("REQ-081 REQ-060")] public static void turning_the_agents_off_stops_the_wave()
+    { using (var d = new Desk()) { d.Hook("UserPromptSubmit", "two"); d.Hook("Notification"); d.Run(3); d.S.ClaudeOn = false; d.Run(2); Check.True(d.B.Clip != "needs_you" && !d.W.AgentsBusy(d.Now), "quiet at once"); } }
+    [Covers("REQ-061")] public static void says_when_a_turn_is_finished()
+    { using (var d = new Desk()) { Check.True(!d.W.Heard("UserPromptSubmit|C:\\a\\demo|1", d.Now) && d.W.Heard("Stop|C:\\a\\demo|1", d.Now) && !d.W.Heard("nonsense", d.Now), "only the end of a turn"); } }
+
     [Covers("REQ-006.1")] public static void each_reminder_has_its_symbol()
     { Check.Is(Symbol.Drop, Waiting.SymbolFor(Nudge.Water), "water"); Check.Is(Symbol.Bell, Waiting.SymbolFor(Nudge.Thought), "timed thought"); Check.Is(Symbol.Stretch, Waiting.SymbolFor(Nudge.Stretch), "stretch"); }
-    [Covers("REQ-006.2")] public static void symbols_take_turns()
+    [Covers("REQ-006.2 REQ-006.3")] public static void hidden_reminders_take_turns_and_come_back_one_at_a_time()
     {
-        var w = new Waiting(); w.Add(Nudge.Water); w.Add(Nudge.Thought); w.Add(Nudge.Stretch); w.Add(Nudge.Water);
-        var seen = new List<Symbol>(); for (double t = 0; t < 12; t += 0.1) { var s = w.SymbolAt(t); if (seen.Count == 0 || seen.Last() != s) seen.Add(s); }
-        Check.True(seen.Take(4).SequenceEqual(new[] { Symbol.Drop, Symbol.Bell, Symbol.Stretch, Symbol.Drop }), "in turn, no doubles; got " + string.Join(",", seen));
-        Check.Is(Symbol.None, new Waiting().SymbolAt(3), "nothing waiting, no symbol");
+        using (var d = new Desk())
+        {
+            Check.Is(Symbol.None, d.W.SymbolAt(3), "nothing waiting, no symbol"); d.S.StretchMinutes = 2; d.S.WaterMinutes = 1; d.P.Add("made up", d.Now, d.Now.AddSeconds(90), 0); d.Hidden = true; d.Run(125);
+            Check.Is("Drop,Bell,Stretch,Drop", string.Join(",", d.Symbols().Take(4)), "in turn, no doubles"); Check.Is(0, d.Acted.Count, "nothing is acted out while hidden");
+            d.S.StretchMinutes = 60; d.Hidden = false; d.Run(30); Check.Is("Water,Thought", string.Join(",", d.Acted), "nothing else while the thought is out"); Check.Is("made up", d.W.Out.Text, "held out"); d.W.Reply(Answer.Done, d.Now); d.Run(10); Check.Is("Water,Thought,Stretch", string.Join(",", d.Acted), "then the last one"); Check.Is(0, d.P.Held.Count, "and the thought is gone");
+        }
     }
-    [Covers("REQ-006.3")] public static void waiting_reminders_come_back_one_at_a_time()
-    { var w = new Waiting(); w.Add(Nudge.Water); w.Add(Nudge.Stretch); Check.Is(Nudge.Water, w.Next(), "first"); Check.Is(Nudge.Stretch, w.Next(), "second"); Check.Is(Nudge.None, w.Next(), "then none"); }
+    [Covers("REQ-006.1 REQ-073")] public static void a_thirsty_pet_shows_its_drop_when_hidden()
+    { using (var d = new Desk()) { d.S.WaterMinutes = 1; d.Run(70); Check.Is("droopy", d.B.Clip, "droopy"); d.Hidden = true; d.Run(5); Check.Is(Symbol.Drop, d.W.SymbolAt(0), "the drop"); d.W.HadDrink(); Check.Is(Symbol.None, d.W.SymbolAt(0), "gone after a drink"); } }
     [Covers("REQ-006.4")] public static void symbols_pulse_only_with_animations_on()
     { double a = Waiting.Pulse(0.0, true), b = Waiting.Pulse(0.6, true); Check.True(Math.Abs(a - b) > 0.1, "pulses"); for (double t = 0; t < 3; t += 0.1) Check.Is(1.0, Waiting.Pulse(t, false), "steady"); }
+
+    [Covers("REQ-052 REQ-053 REQ-006.1")] public static void a_note_that_is_out_waits_again_when_hidden()
+    {
+        using (var d = new Desk())
+        {
+            d.P.Add("made up", d.Now, d.Now.AddSeconds(5), 0); d.Run(8); Check.Is("note_out", d.B.Clip, "held out"); d.Hidden = true; d.Run(3); Check.True(d.W.Out == null, "put away"); Check.Is(Symbol.Bell, d.W.SymbolAt(0), "a bell instead");
+            d.Hidden = false; d.Run(3); Check.Is("note_out", d.B.Clip, "out again"); d.W.Reply(Answer.TenMinutes, d.Now); d.Run(500); Check.True(d.W.Out == null, "ten minutes of peace"); d.Run(120); Check.True(d.W.Out != null, "then back"); d.W.Reply(Answer.OneHour, d.Now); d.Run(3500); Check.True(d.W.Out == null, "an hour of peace");
+        }
+    }
+    [Covers("REQ-052 REQ-055")] public static void a_note_answered_in_the_menu_is_put_away()
+    {
+        using (var d = new Desk())
+        {
+            var one = d.P.Add("made up", d.Now, d.Now.AddSeconds(5), 0); d.Run(8); d.P.PutOff(one, d.Now, 10); d.Run(2); Check.True(d.W.Out == null && d.B.Clip != "note_out", "put off"); d.Run(700); Check.True(d.W.Out == one, "back when due"); d.P.Drop(one); d.Run(2); Check.True(d.W.Out == null, "let go");
+        }
+    }
+    [Covers("REQ-071")] public static void focus_holds_reminders_but_not_timed_thoughts()
+    {
+        using (var d = new Desk())
+        {
+            d.S.StretchMinutes = 5; d.P.Add("made up", d.Now, d.Now.AddMinutes(3), 0); d.W.StartFocus(); d.Run(4 * 60); Check.Is("Thought", string.Join(",", d.Acted), "a time the user set still counts"); d.W.Reply(Answer.Done, d.Now); d.Run(15 * 60); Check.Is(1, d.Acted.Count, "the rest is held"); d.S.StretchMinutes = 60; d.Run(75); Check.Is("Thought,FocusDone,Stretch", string.Join(",", d.Acted), "and comes afterwards");
+        }
+    }
+    [Covers("REQ-074 REQ-076")] public static void clicking_the_fountain_away_restarts_the_count()
+    { using (var d = new Desk()) { d.S.WaterMinutes = 10; d.Run(10 * 60 + 320); Check.True(d.B.Fountain, "the fountain came"); d.B.FountainClicked(); Check.True(!d.W.Thirsty, "that counts as a drink"); d.Run(9 * 60); Check.Is(1, d.Acted.Count(a => a == Nudge.Water), "not again yet"); d.Run(80); Check.Is(2, d.Acted.Count(a => a == Nudge.Water), "ten minutes later"); } }
+    [Covers("REQ-081")] public static void water_turned_off_and_on_again_still_reminds()
+    { using (var d = new Desk()) { d.S.WaterMinutes = 10; d.Run(11 * 60); Check.Is("droopy", d.B.Clip, "thirsty"); d.S.WaterOn = false; d.Run(3); Check.True(d.B.Clip != "droopy" && !d.W.Thirsty, "off at once"); d.S.WaterOn = true; d.Run(10 * 60); Check.Is("droopy", d.B.Clip, "on again: a full count later"); } }
 }
 
 public static class FullScreenTests
@@ -231,10 +324,29 @@ public static class PlaceTests
         foreach (int dpi in new[] { 96, 120, 144, 192, 240, 288 }) for (int size = 0; size < Place.Heights.Length; size++)
             { double z; int p = Place.PixelSize(dpi, size, 144, out z); Check.True(p >= 1 && z > 0 && z <= 1.5, "whole pixel at " + dpi); Check.Near(Place.Heights[size] * dpi / 96.0, p * z * 144, p * z * 144 * .001 + .01, "height at " + dpi + " size " + size); }
     }
-    [Covers("REQ-020.1")] public static void looks_far_up_and_down()
+    static Place Standing(Brain b, int dpi) { var p = new Place(b); p.Measure(new Box(0, 0, 3840, 2160), 2100, dpi, 0, 144); b.X = 1000; return p; }
+    [Covers("NFR-005 REQ-004 REQ-022")] public static void a_click_finds_him_at_every_scale()
     {
-        Check.Is("look_up", Place.LookFor(85, null), "cursor above"); Check.Is("look_upish", Place.LookFor(40, null), "above and to the side"); Check.Is(null, Place.LookFor(0, null), "level"); Check.Is("look_down", Place.LookFor(-50, null), "below");
-        Check.Is("look_up", Place.LookFor(56, "look_up"), "no flicker at the edge"); Check.Is("look_upish", Place.LookFor(56, "look_upish"), "no flicker coming back");
+        foreach (int dpi in new[] { 96, 144, 192, 240 }) foreach (double up in new[] { 0.0, 300 })
+        {
+            var b = new Brain(new Random(1)); var p = Standing(b, dpi); b.Height = up; int gx = 20, gy = 30, w = 40 * p.Cell, h = 32 * p.Cell; var pic = new int[w * h]; for (int y = 0; y < p.Cell; y++) for (int x = 0; x < p.Cell; x++) pic[(10 * p.Cell + y) * w + 20 * p.Cell + x] = 1; // one art pixel, straight above his feet
+            int sx = 1000, sy = (int)(2100 - up) - 20 * p.Cell; Check.True(p.OnPicture(sx, sy, pic, w, h, gx, gy) && p.OnPicture(sx + p.Cell - 1, sy + p.Cell - 1, pic, w, h, gx, gy), "on it at " + dpi); Check.True(!p.OnPicture(sx - 1, sy, pic, w, h, gx, gy) && !p.OnPicture(sx, sy + p.Cell, pic, w, h, gx, gy) && !p.OnPicture(-5000, 9000, pic, w, h, gx, gy), "beside it at " + dpi);
+        }
+    }
+    [Covers("NFR-005 REQ-003")] public static void screen_and_art_units_agree()
+    {
+        foreach (int dpi in new[] { 96, 144, 192 })
+        {
+            var b = new Brain(new Random(1)); var p = Standing(b, dpi); b.Height = 40; var s = p.At(30, 98); var u = p.Units(s.X, s.Y); Check.Near(30, u.X, 1e-9, "across"); Check.Near(98, u.Y, 1e-9, "up"); b.Facing = -1; Check.Near(p.At(-4, 150).X, p.Ahead(4, 150).X, 1e-9, "ahead is to the left now");
+            var mid = p.At(0, 62); Check.Is(0.0, p.Away((int)mid.X, (int)mid.Y), "on top of him"); Check.Near(500 - 55 * p.Px, p.Away((int)mid.X + 500, (int)Math.Round(mid.Y)), 1, "beside him"); Check.True(p.Left > 0 && p.Right < 3840 && p.Usual > p.Left && p.Usual < p.Right, "room to walk");
+        }
+    }
+    [Covers("REQ-007")] public static void carried_by_where_he_was_grabbed()
+    { var b = new Brain(new Random(1)); var p = Standing(b, 144); p.Grab(1012, 2050); var c = p.Carried(1012, 2050); Check.Is(1000.0, c.X, "no jump"); Check.Is(0.0, c.Y, "still on the edge"); c = p.Carried(1212, 1850); Check.Is(1200.0, c.X, "along"); Check.Is(200.0, c.Y, "up"); }
+    [Covers("REQ-075 REQ-076")] public static void the_fountain_is_clicked_on_its_own_side()
+    {
+        var b = new Brain(new Random(1)); var p = Standing(b, 96); var i = new BrainIn { CursorDistance = 900, Animations = true, FloorRight = 3840, Hour = 12 }; Check.True(!p.OnFountain(1000 + (int)(66 * p.Px)), "none yet"); b.Perform(Nudge.Water); for (double t = 0; t < 320; t += .05) b.Tick(.05, i);
+        int by = (int)(66 * p.Px) * b.FountainSide; Check.True(b.Fountain && p.OnFountain((int)b.X + by) && !p.OnFountain((int)b.X - by) && !p.OnFountain((int)b.X), "only where it stands"); Check.Is(b.FountainSide, b.Facing, "and he drinks towards it");
     }
     [Covers("NFR-005 REQ-033")] public static void the_list_stays_on_screen()
     {

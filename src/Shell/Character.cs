@@ -90,7 +90,7 @@ namespace PerchPixies.Shell
         public List<Part> Parts = new List<Part>(); public Dictionary<string, Clip> Clips = new Dictionary<string, Clip>(); public Dictionary<string, List<Part>> Poses = new Dictionary<string, List<Part>>();
         public int[] Palette; public byte[] Nearest; // 32x32x32 colours to palette places
         readonly Dictionary<string, Tex> pictures = new Dictionary<string, Tex>();
-        public Skin Skin = new Skin(); public Part Fountain; public double[] Mouth, HandNear, HandFar; public double Crown, Tip = 150, Grow = 1; public CodeBody Body; public string[] Idles; public double[] Ease = Joints.Ease();
+        public Skin Skin = new Skin(); public Part Fountain; public double[] Mouth, HandNear, HandFar; public double Crown, Tip = 150, Grow = 1; public string[] Idles; public string DrawnBy; /* the drawing code, or null when made of pictures */ public double[] Ease = Joints.Ease();
 
         public Character(string folder)
         {
@@ -106,17 +106,12 @@ namespace PerchPixies.Shell
             Palette = ((object[])j["palette"]).Select(o => Hex((string)o)).ToArray(); BuildNearest();
             foreach (var p in Parts) LoadPictures(p);
             Mouth = Pair(j["mouth"]); HandNear = Pair(j["handNear"]); HandFar = Pair(j["handFar"]); Crown = D(j["crown"]);
-            if (j.TryGetValue("drawnBy", out own)) { Body = new CodeBody(this, Drawings[(string)own]()); Fountain = CodeDrawn.Fountain(); }
+            if (j.TryGetValue("drawnBy", out own)) DrawnBy = (string)own;
             object f; if (j.TryGetValue("fountain", out f)) { Fountain = ReadParts(new[] { f })[0]; LoadPictures(Fountain); }
         }
-        /// <summary>Characters drawn by code instead of from pictures.</summary>
-        static readonly Dictionary<string, Func<ICodeDrawn>> Drawings = new Dictionary<string, Func<ICodeDrawn>> { { "virgo", () => new Virgo() }, { "taurus", () => new Taurus() } };
-        /// <summary>The drawing code for a character drawn by code, by the name its character.json gives.</summary>
-        public static ICodeDrawn Drawing(string name) { return Drawings[name](); }
         public Clip Get(string name) { Clip c; return Clips.TryGetValue(name, out c) ? c : Clips["rest"]; }
-        /// <summary>How long a movement takes from where he is now: leaving takes longer when he has to get up first.</summary>
-        public double LengthOf(string clip) { return (Body == null ? Get(clip) : Body.Seated(Get(clip))).Length; }
-
+        /// <summary>The same, unless this character has the more particular one.</summary>
+        public Clip Get(string name, string rather) { Clip c; return rather != null && Clips.TryGetValue(rather, out c) ? c : Get(name); }
         /// <summary>The parts for a clip: a painted pose if it has one, otherwise the puppet.</summary>
         public List<Part> PartsFor(Clip c)
         {
