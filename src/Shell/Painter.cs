@@ -16,7 +16,7 @@ namespace PerchPixies.Shell
         readonly Character c; readonly IBody body; readonly Canvas on = new Canvas(); Part basin;
         public int W, H; public int[] Out = new int[0];
         public Painter(Character c) { this.c = c; body = Bodies.For(c); on.Unit = c.Unit; Zoom = 1; }
-        double zoom; int gridW, gridH, gx, gy;
+        double zoom; int gridW, gridH, gx, gy, way;
         /// <summary>Below 1 he is drawn on fewer art pixels, so he can be small and still keep whole, even pixels.</summary>
         public double Zoom { get { return zoom; } set { zoom = value; gridW = (int)Math.Ceiling(c.CanvasW * zoom); gridH = (int)Math.Ceiling(c.CanvasH * zoom); gx = (int)Math.Round(c.GroundX * zoom); gy = (int)Math.Round(c.GroundY * zoom); } }
         /// <summary>The spot between his feet, in art pixels of the drawn picture.</summary>
@@ -38,7 +38,7 @@ namespace PerchPixies.Shell
         /// <param name="painted">true for the soft painted look, false for pixel art</param>
         public void Draw(Clip clip, Mood m, int scale, bool painted)
         {
-            if (body.Smooth) painted = true; int grid = painted ? scale : 1, ss = body.Smooth || painted && scale > 1 ? 1 : 2;
+            bool mirror = m.FaceLeft && body.Mirrors; way = m.FaceLeft && !mirror ? -FountainSide : FountainSide; if (body.Smooth) painted = true; int grid = painted ? scale : 1, ss = body.Smooth || painted && scale > 1 ? 1 : 2;
             on.Begin(gridW * grid * ss, gridH * grid * ss, gx * grid * ss, gy * grid * ss, grid * ss * zoom, grid * ss * zoom > 1.7, painted);
             body.Draw(clip, m, on, clip.Name == "hold_up" || clip.Name == "note_out" ? Card : null); Fountain(m);
             // only the part that was drawn on needs finishing; two spare pixels leave room for the outline
@@ -51,7 +51,7 @@ namespace PerchPixies.Shell
             int k = painted ? 1 : scale;
             for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++)
                 {
-                    int v = small[y * gw + x]; if (v == 0) continue; int tx = m.FaceLeft ? 2 * gx * grid - 1 - x : x; if (tx < 0 || tx >= gw) continue;
+                    int v = small[y * gw + x]; if (v == 0) continue; int tx = mirror ? 2 * gx * grid - 1 - x : x; if (tx < 0 || tx >= gw) continue;
                     if (k == 1) Out[y * W + tx] = v; else for (int j = 0; j < k; j++) for (int i = 0; i < k; i++) Out[(y * k + j) * W + tx * k + i] = v;
                 }
         }
@@ -59,18 +59,18 @@ namespace PerchPixies.Shell
         void Fountain(Mood m)
         {
             if (FountainUp <= 0.01) return; var f = basin ?? (basin = c.Fountain ?? CodeDrawn.Fountain()); double px = on.Scale; double grow = 1 - Math.Pow(1 - FountainUp, 3);
-            var w = Mat.Make(on.Ox, on.Oy, 0, px * FountainSide, px) * Mat.Make(f.Ax, 0, 0, f.Sx, f.Sy * grow); on.Piece(f, w, m, 0);
+            var w = Mat.Make(on.Ox, on.Oy, 0, px * way, px) * Mat.Make(f.Ax, 0, 0, f.Sx, f.Sy * grow); on.Piece(f, w, m, 0);
             if (Jet == 0 || grow < .95) return;
             double sx = f.Ax + f.Cx, sy = f.Cy, tx = Jet == 1 ? 2 : c.Mouth[0], ty = Jet == 1 ? c.Crown : c.Mouth[1], top = Math.Min(sy, ty) - (Jet == 1 ? 26 : 9); int n = Jet == 1 ? 46 : 26;
             for (int i = 0; i < n; i++)
             {
                 double u = m.Time * (Jet == 1 ? 1.5 : 1.9) + i / (double)n; u -= Math.Floor(u); double wob = Math.Sin(i * 7.3) * (1.2 + u * 2), x = sx + (tx - sx) * u + wob * .6, y = (1 - u) * (1 - u) * sy + 2 * u * (1 - u) * (2 * top - (sy + ty) / 2) + u * u * ty + wob * .4;
-                on.Dot(x * FountainSide, y, 1.5 + (i % 3) * .4, i % 4 == 0 ? unchecked((int)0xFFECF6FC) : i % 3 == 0 ? unchecked((int)0xFF4684C4) : unchecked((int)0xFF70B6E6));
+                on.Dot(x * way, y, 1.5 + (i % 3) * .4, i % 4 == 0 ? unchecked((int)0xFFECF6FC) : i % 3 == 0 ? unchecked((int)0xFF4684C4) : unchecked((int)0xFF70B6E6));
             }
             if (Jet == 1 || Jet == 2) for (int i = 0; i < (Jet == 1 ? 34 : 9); i++) // splashes thrown off
                 {
                     double u = m.Time * 1.7 + i * .37; u -= Math.Floor(u); double a = i * 2.4, v = Jet == 1 ? 30 : 12, x = tx + Math.Cos(a) * v * u, y = ty - Math.Abs(Math.Sin(a)) * v * .7 * u + 42 * u * u;
-                    on.Dot(x * FountainSide, y, 1.6 * (1 - u * .5), i % 3 == 0 ? unchecked((int)0xFFECF6FC) : unchecked((int)0xFFB0DCF4));
+                    on.Dot(x * way, y, 1.6 * (1 - u * .5), i % 3 == 0 ? unchecked((int)0xFFECF6FC) : unchecked((int)0xFFB0DCF4));
                 }
         }
         /// <summary>Water goes on last, so drops stay light and have no dark outline.</summary>

@@ -17,3 +17,4 @@
 | M13 | Start, switch, "Hide for now", click the taskbar icon, Quit; also Quit twice quickly | Each character comes and goes its own way, about 4 to 6 seconds; the second Quit goes at once | |
 | M14 | Copy a screenshot, a picture from a web page, a picture file, two files together; open the list and paste each one | All are listed; pictures and photo files show themselves, files show icon and name; each pastes, and the files are copied, not moved | |
 | M15 | Choose Taurus, let Claude ask a question, and do not touch the pet; repeat with "Shake the screen" off, and with Windows animation effects off | He runs back, paws, charges; the crack clears by itself and clicks underneath work; no shake when it is off; no crack or shake without animations | |
+| M16 | With a tasks file set, open "Tasks for today" and click a start button; do the same on a suggestion | Claude opens a new session with the task filled in and not sent; the task is gone from the list | |

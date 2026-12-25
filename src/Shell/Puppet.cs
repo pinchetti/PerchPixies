@@ -9,7 +9,7 @@ namespace PerchPixies.Shell
     {
         readonly Character c; Canvas on; int lidColour; string lastPose, lastName = ""; bool posed, looks; double changed = -9;
         public Puppet(Character c) { this.c = c; }
-        public bool Smooth { get { return false; } }
+        public bool Smooth { get { return false; } } public bool Mirrors { get { return true; } }
         public double Now { get; private set; }
         public double LengthOf(Clip clip) { return clip.Length; }
         public double Gap(Clip clip, bool near) { bool calm = clip.Name == "rest" || clip.Name == "asleep" || clip.Name == "work" || clip.Name == "droopy"; return near || !calm ? .03 : clip.Name == "asleep" ? .14 : .083; }

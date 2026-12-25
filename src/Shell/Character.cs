@@ -48,9 +48,11 @@ namespace PerchPixies.Shell
         public Tex Tex, MaskTex, PupilTex;
     }
 
+    /// <summary>What faces left with him, for a character whose sides differ: all of him, all but the arms, or nothing.</summary>
+    public enum Turns { Body, All, None }
     public sealed class Clip
     {
-        public string Name, Pose, Stance = "stand"; public double Length = 3; public bool Loop = true, Sudden, Cut; /// <summary>Moments when the clip strikes the screen: time, and where from the feet, in art units.</summary>
+        public string Name, Pose, Stance = "stand"; public double Length = 3; public bool Loop = true, Sudden, Cut; public Turns Turns; /// <summary>Moments when the clip strikes the screen: time, and where from the feet, in art units.</summary>
         public double[][] Impact; public List<KeyValuePair<double, string>> Say;
         public Dictionary<string, double[][]> Tracks = new Dictionary<string, double[][]>();
         public Dictionary<string, object> Raw;
@@ -157,6 +159,7 @@ namespace PerchPixies.Shell
                     case "pose": c.Pose = (string)kv.Value; break;
                     case "stance": c.Stance = (string)kv.Value; break;
                     case "sudden": c.Sudden = (bool)kv.Value; break;
+                    case "turns": c.Turns = (Turns)Enum.Parse(typeof(Turns), (string)kv.Value, true); break;
                     case "cut": c.Cut = (bool)kv.Value; break;
                     case "impact": c.Impact = ((object[])kv.Value).Select(q => ((object[])q).Select(D).ToArray()).ToArray(); break;
                     case "say": c.Say = ((object[])kv.Value).Select(q => new KeyValuePair<double, string>(D(((object[])q)[0]), (string)((object[])q)[1])).ToList(); break;

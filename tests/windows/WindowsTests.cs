@@ -21,7 +21,7 @@ static class WindowsTests
     [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateDesktop(string n, IntPtr a, IntPtr b, uint f, uint access, IntPtr sa);
     [DllImport("user32", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr h);
     /// None of these needs another one, so tests/run.sh runs them side by side. "list" times things and comes after the rest there.
-    static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action> { { "cast", Casting_ }, { "bodies", Bodies_ }, { "clips", Clips }, { "virgo", () => Drawn_("virgo", "Virgo", 1.22, 4, true) }, { "taurus", () => Drawn_("taurus", "Taurus", 1.22, 11, false) }, { "going-johnny", () => ComingAndGoing("johnny") }, { "going-virgo", () => ComingAndGoing("virgo") }, { "going-taurus", () => ComingAndGoing("taurus") }, { "strike", Strike }, { "list", Speed } };
+    static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action> { { "cast", Casting_ }, { "bodies", Bodies_ }, { "sides", Sides }, { "clips", Clips }, { "virgo", () => Drawn_("virgo", "Virgo", 1.22, 4, true) }, { "taurus", () => Drawn_("taurus", "Taurus", 1.22, 11, false) }, { "going-johnny", () => ComingAndGoing("johnny") }, { "going-virgo", () => ComingAndGoing("virgo") }, { "going-taurus", () => ComingAndGoing("taurus") }, { "strike", Strike }, { "list", Speed } };
     static IntPtr desk; static int bad;
     static void Ok(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
@@ -149,6 +149,22 @@ static class WindowsTests
             }
             p = new Painter(c); t = 0; draw("walk", 0, false); draw("walk", .1, false); Ok(Math.Abs(p.Now - .1) < 1e-9, name + " tells how far the movement is"); p.FountainUp = 1; var wet = draw("walk", .2, false); p = new Painter(c); t = 0; draw("walk", 0, false); draw("walk", .1, false); Ok(!wet.SequenceEqual(draw("walk", .2, false)), "REQ-074 " + name + " has a fountain");
         }
+    }
+
+    /// Someone whose sides differ keeps them where they are: turning round never moves the weapon to the other hand, and never mirrors the picture (REQ-028.4).
+    static void Sides()
+    {
+        var c = new Character("characters\\taurus"); int checked_ = 0; string wrong = "";
+        foreach (var n in new[] { "attention", "curious", "walk", "rest", "droopy", "waiting", "work", "stretch", "needs_you", "all_done" })
+        {
+            var body = new CodeBody(c, Bodies.Drawing("taurus")); double[] was = null, right = null; double t = 0, most = 0;
+            for (int i = 0; i < 90; i++) { t += 1 / 30.0; bool left = i >= 45; var s = (double[])body.Step(c.Get(n), new Mood { Time = t, ClipTime = 0, FaceLeft = left, Look = 0 }).Clone(); if (i == 44) right = s; if (i > 44) { most = Math.Max(most, Math.Abs(s[(int)J.headYaw] - was[(int)J.headYaw])); if (s[(int)J.axeSide] > -.99) wrong += n + " axe; "; if (Math.Abs(s[(int)J.armNear] - right[(int)J.armNear]) > 6 || Math.Abs(s[(int)J.armFar] - right[(int)J.armFar]) > 6) wrong += n + " arms; "; } was = s; }
+            if (most > 14) wrong += n + " head leaps " + most.ToString("0") + "; "; if ((n == "attention" || n == "walk" || n == "curious") && was[(int)J.headYaw] > -10) wrong += n + " does not look left; "; checked_++;
+        }
+        Ok(wrong == "" && checked_ == 10, "REQ-028.4 turning moves his head, not his arms or axe " + wrong);
+        // the picture itself: light iron stays on the same half of the shoulders both ways
+        Func<bool, double> iron = left => { var p = new Painter(c); p.Draw(c.Get("attention"), new Mood { Time = 1, Still = true, FaceLeft = left }, 1, false); double sum = 0; int count = 0; for (int y = p.GroundY - 115; y < p.GroundY - 85; y++) for (int x = 0; x < p.W; x++) { int v = p.Out[y * p.W + x], r = v >> 16 & 255, g = v >> 8 & 255, b = v & 255; if ((uint)v >> 24 == 255 && b > 120 && b >= r && Math.Abs(r - g) < 30) { sum += x - p.GroundX; count++; } } return count < 30 ? 0 : sum / count; };
+        double a = iron(false), z = iron(true); Ok(a < -15 && z < -15, "REQ-028.4 the iron shoulder is on the same side facing right (" + a.ToString("0") + ") and left (" + z.ToString("0") + ")");
     }
 
     /// A character drawn by code: complete, quick, and never jumping from one pose to another.

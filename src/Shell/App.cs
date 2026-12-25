@@ -52,13 +52,13 @@ namespace PerchPixies.Shell
         readonly Layered pet = new Layered(); readonly Glass glass = new Glass(); string struckIn; double struckAt; readonly ListWindow list = new ListWindow(); readonly SayBubble say = new SayBubble(), note = new SayBubble(); readonly ThoughtBubble typing = new ThoughtBubble(); readonly TaskbarIcon icon; readonly Listener ears; readonly Hooks hooks; readonly ClipWatcher clips; readonly PetMenu menu;
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 15 }; readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
 
-        double last, slow, drawn = -9, blinkAt = 3, swing, swingV, lastX, lastDist, leavingFor, lastGaze; bool locked, hideForNow, fullScreen, bringOut, pressed, dragging, listByPet; Point pressAt; Thought shown; ClipItem cardFor; Action after; string greet;
+        double last, slow, drawn = -9, blinkAt = 3, swing, swingV, lastX, lastDist, leavingFor, lastGaze; bool locked, hideForNow, fullScreen, bringOut, pressed, dragging, listByPet; Point pressAt; object shown; ClipItem cardFor; Action after; string greet;
         readonly HashSet<IntPtr> known = new HashSet<IntPtr>(); readonly Native.WinEvent onFront; IntPtr frontHook; double windowX; int strokes, strokeDir; double strokeAt; Point cursorWas;
         bool Hidden { get { return !bringOut && (hideForNow || fullScreen); } }
 
         public App(string data, string[] failedBefore)
         {
-            settingsFile = Path.Combine(data, "settings.json"); set = Settings.Load(settingsFile); pouch = new Pouch(Path.Combine(data, "pouch.json")); waiting = new Waiting(set, pouch);
+            settingsFile = Path.Combine(data, "settings.json"); set = Settings.Load(settingsFile); pouch = new Pouch(Path.Combine(data, "pouch.json")); waiting = new Waiting(set, pouch, new DayPlan(set, Path.Combine(data, "tasks-today.json")));
             this.data = data; failed = failedBefore.ToList(); string home = Path.GetDirectoryName(Application.ExecutablePath), came, wanted = failed.Count > 0 ? failed[failed.Count - 1] : set.Character; cast = Path.Combine(home, "characters"); if (!Directory.Exists(cast)) cast = Path.Combine(home, "..", "characters");
             who = Casting.Pick(cast, set.Character, failed, e => Program.Note(data, e), out came); if (who == null) throw new NobodyException(); if (came != set.Character) { set.Character = came; if (File.Exists(settingsFile)) set.Save(settingsFile); } // so the next start goes straight to someone who works
             painter = new Painter(who); brain = new Brain(rnd) { Length = painter.LengthOf }; if (who.Idles != null) brain.Idles = who.Idles; place = new Place(brain); stage = new Stage(brain, painter);
@@ -103,7 +103,7 @@ namespace PerchPixies.Shell
         /// <summary>Acts out what is waiting, one at a time (REQ-006.3, REQ-071).</summary>
         void NextWaiting()
         {
-            var n = waiting.Next(!brain.Passing && !brain.Busy && !typing.Visible && !list.IsOpen, DateTime.Now); if (n == Nudge.Thought) ShowNote(); else brain.Perform(n); if (n == Nudge.FocusDone) Speak("Focus done!", 4);
+            var n = waiting.Next(!brain.Passing && !brain.Busy && !typing.Visible && !list.IsOpen, DateTime.Now); if (n == Nudge.Thought || n == Nudge.Task) ShowNote(); else brain.Perform(n); if (n == Nudge.FocusDone) Speak("Focus done!", 4);
         }
 
         void Sense(Native.POINT c, double dt, double now)
@@ -111,7 +111,7 @@ namespace PerchPixies.Shell
             var at = place.Units(c.X, c.Y); double away = place.Away(c.X, c.Y); sense.CursorX = at.X; sense.CursorY = at.Y; sense.WindowX = place.Units(windowX, 0).X;
             sense.CursorDistance = away; sense.NearPixels = 140 * Native.DpiAt(c.X, c.Y) / 96.0; sense.WalkSpeed = 34 * place.Px;
             if (away > lastDist + .5) leavingFor = .4; else leavingFor -= dt; sense.CursorLeaving = leavingFor > 0; lastDist = away;
-            bool hover = pet.Visible && !brain.Passing && OnBody(c.X, c.Y); sense.Hover = hover; sense.Dragging = dragging; sense.NoteOut = waiting.Out != null; sense.HoldingItem = list.IsOpen && listByPet;
+            bool hover = pet.Visible && !brain.Passing && OnBody(c.X, c.Y); sense.Hover = hover; sense.Dragging = dragging; sense.NoteOut = waiting.Held != null; sense.HoldingItem = list.IsOpen && listByPet;
             if (dragging) { var to = place.Carried(c.X, c.Y); sense.DragX = to.X; sense.DragHeight = to.Y; }
             string news = waiting.Looked(hover, !pressed && (c.X != cursorWas.X || c.Y != cursorWas.Y)); if (news != "") Speak(news, 4); sense.NeedsYou = waiting.NeedsYou;
             // stroking: the cursor going back and forth over him
@@ -121,7 +121,7 @@ namespace PerchPixies.Shell
 
         void Say_(double now)
         {
-            var tip = Tip(); say.Tick(); say.MoveTip(tip); note.MoveTip(tip); if (note.Up && (typing.Visible || shown != waiting.Out)) note.Away(); if (!note.Up && waiting.Out != null && !typing.Visible && !brain.Passing) ShowNote();
+            var tip = Tip(); say.Tick(); say.MoveTip(tip); note.MoveTip(tip); if (note.Up && (typing.Visible || shown != waiting.Held)) note.Away(); if (!note.Up && waiting.Held != null && !typing.Visible && !brain.Passing) ShowNote();
         }
         static Point At(Spot s) { return new Point((int)s.X, (int)s.Y); }
         Point Tip() { return At(place.Ahead(4, who.Tip)); }
@@ -137,7 +137,7 @@ namespace PerchPixies.Shell
             if (now > blinkAt + .13) blinkAt = now + 1.5 + rnd.NextDouble() * 5; m.Blink = !brain.Still && now >= blinkAt ? 1 : 0;
             stage.Water(step);
             if (sense.HoldingItem && list.Selected != cardFor) { cardFor = list.Selected; painter.Card = cardFor == null ? null : Card(cardFor); }
-            if (!sense.HoldingItem) { cardFor = null; painter.Card = waiting.Out != null ? NoteCard() : null; }
+            if (!sense.HoldingItem) { cardFor = null; painter.Card = waiting.Held != null ? NoteCard() : null; }
             painter.Draw(clip, m, place.Cell, set.Painted); Point jolt = glass.Jolt, corner = At(place.Corner(painter.GroundX, painter.GroundY));
             pet.Put(painter.Out, painter.W, painter.H, corner.X + jolt.X, corner.Y + jolt.Y); Strike(clip, now);
         }
@@ -215,8 +215,20 @@ namespace PerchPixies.Shell
 
         void ShowNote()
         {
-            var t = shown = waiting.Out; say.Away(); note.Say(t.Text, Pouch.LateNote(t, DateTime.Now), new[] { "Done", "10 more minutes", "1 more hour" }, Tip(), 0, i =>
+            shown = waiting.Held; say.Away(); if (waiting.Out == null) { ShowTask(waiting.Task); return; } var t = waiting.Out; note.Say(t.Text, Pouch.LateNote(t, DateTime.Now), new[] { "Done", "10 more minutes", "1 more hour" }, Tip(), 0, i =>
             { waiting.Reply((Answer)i, DateTime.Now); if (i == 0) brain.AllDone(); else brain.Show("tuck"); });
+        }
+
+        /// <summary>One of today's tasks, with the choices there are for it (REQ-091).</summary>
+        void ShowTask(PlanTask t)
+        {
+            var can = new List<TaskAnswer> { TaskAnswer.Later, TaskAnswer.NotToday, TaskAnswer.Done }; if (t.Link != null) can.Insert(0, TaskAnswer.Start);
+            note.Say("Next up: " + t.Title, t.Note, can.Select(a => a == TaskAnswer.Start ? t.Button : a == TaskAnswer.Later ? "Later" : a == TaskAnswer.NotToday ? "Not today" : "Done").ToArray(), Tip(), 0, i => AnswerTask(t, can[i]));
+        }
+        public void AnswerTask(PlanTask t, TaskAnswer a)
+        {
+            if (a == TaskAnswer.Start) { try { System.Diagnostics.Process.Start(t.Link); } catch (Exception e) { Program.Note(data, e); Speak("I couldn't open Claude. Is the app installed?", 6); return; } Speak("It's ready in Claude. Press Enter there to begin.", 6); }
+            waiting.Reply(t, a, DateTime.Now); if (a == TaskAnswer.Done) brain.AllDone(); else brain.Show("tuck");
         }
 
         // ---- the list ----

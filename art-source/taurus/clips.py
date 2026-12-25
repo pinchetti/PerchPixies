@@ -108,3 +108,8 @@ clips = {
  "disappear": dict(seq(5.2, into_the_gate(), follow=0), **leaving(0)),
  "disappear_sit": dict(seq(6.6, RISE[:-1] + [(1.4, "")] + later(1.4, into_the_gate()[1:]), stance="sit", follow=0), **leaving(1.4)),
 }
+# Facing left (his sides differ, so he is never mirrored): his head, lean and feet turn and his arms stay put. Movements where the arms belong with the head
+# and lean do not turn at all; at the fountain his empty hands turn as well. The axe never changes hands.
+for n in ("stretch work waiting asleep yawn all_done focus_done hold_up note_out tuck refreshed stand_to_sit sit_to_stand curious_sit clicked_sit petted_sit disappear_sit idle_sit "
+          "idle_shoulder idle_edge idle_chop idle_knuckles idle_guard").split(): clips[n]["turns"] = "none"
+clips["drink"]["turns"] = "all"

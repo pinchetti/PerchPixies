@@ -8,6 +8,8 @@ namespace PerchPixies.Shell
     {
         /// <summary>Has clean edges of its own and is never turned into pixel art.</summary>
         bool Smooth { get; }
+        /// <summary>Faces left by having the finished picture mirrored. Otherwise the body turns itself.</summary>
+        bool Mirrors { get; }
         /// <summary>How far into the clip the last drawing was. Behind the time asked for when getting up came first.</summary>
         double Now { get; }
         double LengthOf(Clip clip);

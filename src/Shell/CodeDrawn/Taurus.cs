@@ -26,9 +26,9 @@ namespace PerchPixies.Shell
 
         Ink k; double[] v; double yaw, pitch, side, now; V hip, neck, head; V[] spine; Trail hang; V nearHand, farHand;
         double this[J j] { get { return v[(int)j]; } }
-        public bool Flipped { get; set; } public V FarPaw { get { return Root(farHand); } } public V NearPaw { get { return Root(nearHand); } }
-        /// <summary>The iron shoulder, the bracer and the scars belong to one side of him, whichever way he faces.</summary>
-        bool Armoured(bool near) { return near != Flipped; }
+        public bool Handed { get { return true; } } public bool Flipped { get; set; } public V FarPaw { get { return Root(farHand); } } public V NearPaw { get { return Root(nearHand); } }
+        /// <summary>1 when his back is to the left, -1 to the right, and in between on the way round. "Near" is always his right side: the lit arm, with the iron and the axe.</summary>
+        double Behind { get { return this[J.behind]; } }
 
         public void Draw(Ink ink, double[] pose, Trail trail, double time)
         {
@@ -42,8 +42,8 @@ namespace PerchPixies.Shell
             }
             else
             {
-                Tail(); if (slung) Axe(); if (this[J.frontFar] < .5) FarArm(); Mane(false); if (!sits) Legs(); Torso(false); if (sits) Legs(); Kilt(false); if (this[J.backNear] > .5) NearArm();
-                Head(); if (this[J.frontFar] >= .5) FarArm(); if (this[J.backNear] <= .5) NearArm();
+                Tail(); if (slung) Axe(); if (this[J.frontFar] < .5) FarArm(); Mane(false); if (!sits) Legs(); Torso(false); if (sits) Legs(); Kilt(false); bool behind = this[J.backNear] > .5 || yaw < -4; if (behind) NearArm(); // looking over that shoulder, his face is in front of it
+                Head(); if (this[J.frontFar] >= .5) FarArm(); if (!behind) NearArm();
             }
             Extras(); if (sheet) { if (depth < .995) { double inside = 1 - depth; k.Doorway(DoorShape(gate), Math.Max(0, Math.Min(1, (inside - .35) / .25)), Math.Min(.97, inside * 1.25)); if (!away) Smoulder(Math.Min(1, inside * 1.6)); } k.Lower(1 - veil); }
             Last();
@@ -105,14 +105,14 @@ namespace PerchPixies.Shell
             }
             k.Stroke(Ink.Curve(false, 5, Patch(0, .92, .02, .7, 0, .45, 0, .05)), 1.8, Hide.Shade, .95, false, true, 1);
             // old wounds: three claw marks across the chest, one badly stitched cut on the belly
-            int m1 = Flipped ? -1 : 1; for (int i = 0; i < 3; i++) { V a = Patch(m1 * (.18 + i * .17), .88)[0], b = Patch(m1 * (.34 + i * .15), .6 + i * .02)[0]; Scratch(a + new V(.7, .5), b + new V(.7, .5), 2.2, Hide.Shade, .8); Scratch(a, b, 1.3 + .4 * small, Scar, 1); }
+            const int m1 = 1; for (int i = 0; i < 3; i++) { V a = Patch(m1 * (.18 + i * .17), .88)[0], b = Patch(m1 * (.34 + i * .15), .6 + i * .02)[0]; Scratch(a + new V(.7, .5), b + new V(.7, .5), 2.2, Hide.Shade, .8); Scratch(a, b, 1.3 + .4 * small, Scar, 1); }
             V c0 = Patch(-m1 * .3, .36)[0], c1 = Patch(m1 * .06, .22)[0]; k.Stroke(new[] { c0, c1 }, 1.3, 0x4A1614, .95, false, true, 0); if (!Tiny) for (int i = 0; i < 4; i++) { V p = V.Mix(c0, c1, .15 + i * .23), n = (c1 - c0).Unit.Side; k.Stroke(new[] { p - n * 1.8, p + n * 1.8 }, .7, Line, .9, false, true, 0); }
             Strap(false);
         }
         /// <summary>The belt that carries the axe, over one shoulder.</summary>
         void Strap(bool away)
         {
-            int q = Flipped != away ? 1 : -1; var top = Patch(q * .5, 1.0, q * .3, .72, 0, .42, -q * .5, .16); var c = Ink.Curve(false, 6, top); k.Stroke(c, 6.4, Line, 1, false, true, 0); k.Stroke(c, 4.6, Leather.Base, 1, false, true, 0); k.Stroke(c.Select(p => p + new V(-1, -1)).ToArray(), 1, Leather.Light, .8, false, true, 0);
+            int q = away ? 1 : -1; var top = Patch(q * .5, 1.0, q * .3, .72, 0, .42, -q * .5, .16); var c = Ink.Curve(false, 6, top); k.Stroke(c, 6.4, Line, 1, false, true, 0); k.Stroke(c, 4.6, Leather.Base, 1, false, true, 0); k.Stroke(c.Select(p => p + new V(-1, -1)).ToArray(), 1, Leather.Light, .8, false, true, 0);
             for (int i = 3; i < c.Length - 2; i += 4) k.Dab(c[i], 1.4, 1.4, 0, Iron.Light, 1, .6); if (away) return; V b = c[10], d = (c[11] - c[9]).Unit, n = d.Side; k.Stroke(new[] { b - d * 3 - n * 3.6, b + d * 3 - n * 3.6, b + d * 3 + n * 3.6, b - d * 3 + n * 3.6 }, 1.7, Iron.Light, 1, true, false, 0);
         }
         /// <summary>A yoke of black fur over the shoulders. It rises when he is angry.</summary>
@@ -126,7 +126,7 @@ namespace PerchPixies.Shell
         }
         void Tail()
         {
-            V a = hip + new V(-10 - 6 * Math.Max(0, side), 2); if (this[J.moon] > .5) return; double sw = hang.Cloth[1] * .9 + Math.Sin(now * 1.3) * 5 + this[J.hair]; V p1 = a + V.Down(-58 + sw * .3, 16), p2 = p1 + V.Down(-22 + sw, 17), p3 = p2 + V.Down(-34 + sw * 1.6, 11);
+            V a = hip + new V((-10 - 6 * Math.Abs(side)) * Behind, 2); if (this[J.moon] > .5) return; double sw = hang.Cloth[1] * .9 + Math.Sin(now * 1.3) * 5 + this[J.hair]; V p1 = a + V.Down(-58 * Behind + sw * .3, 16), p2 = p1 + V.Down(-22 * Behind + sw, 17), p3 = p2 + V.Down(-34 * Behind + sw * 1.6, 11);
             var c = Ink.Curve(false, 6, R(a, p1, p2, p3)); k.Fill(HideFar.With(3, .8, .4), Root(a), 0, Ink.Tube(c, new[] { 3.4, 2.4, 1.8, 1.5 })); V e = c[c.Length - 1], d = (e - c[c.Length - 3]).Unit; k.Fill(Fur.With(3, .8, .5), e, 0, Shag(Ink.Curve(true, 4, e - d * 3 + d.Side * 2, e + d * 5 + d.Side * 4, e + d * 13, e + d * 5 - d.Side * 4, e - d * 3 - d.Side * 2), 13, 4, d, 40));
         }
 
@@ -149,14 +149,14 @@ namespace PerchPixies.Shell
         void Legs() { Leg(false); Leg(true); }
         void Leg(bool near)
         {
-            double turn = this[near ? J.footNearTurn : J.footFarTurn], sit = Math.Max(0, Math.Min(1, this[J.moon])); int o = near ? -1 : 1; V H = hip + new V(o * 9.5, 1), A = new V(this[near ? J.footNearX : J.footFarX], -this[near ? J.footNearY : J.footFarY]), hock = A + new V(-3.5 - o * 1.5, -22).Turn(turn * .7), d = hock - H;
+            double turn = this[near ? J.footNearTurn : J.footFarTurn], sit = Math.Max(0, Math.Min(1, this[J.moon])); int o = near ? -1 : 1; V H = hip + new V(o * 9.5, 1), A = new V(this[near ? J.footNearX : J.footFarX], -this[near ? J.footNearY : J.footFarY]), hock = A + new V(-3.5 * Behind - o * 1.5, -22).Turn(turn * .7), d = hock - H;
             const double La = 23, Lb = 21; double l = Math.Max(4, Math.Min(La + Lb - .2, d.Len)), a = Math.Acos(Math.Max(-1, Math.Min(1, (La * La + l * l - Lb * Lb) / (2 * La * l)))) * 180 / Math.PI; V kn = H + d.Unit.Turn(near ? a : -a) * La + new V(this[J.knee], 0); kn = V.Mix(kn, new V(A.X + o * 2, hip.Y + 3), sit); // sitting, the thighs come towards you
             var w = near ? Hide : HideFar; var f = near ? Fur : Wash.Mix(Fur, HideFar, .15); f.Cut = .8; V down = new V(0, 1);
             var thigh = R(Ink.Tube(Ink.Curve(false, 5, H, V.Mix(H, kn, .5) + new V(o * 2.5, 0), kn), new[] { 13.5, 13.5, 9.6 + 2 * sit })); var shin = R(Ink.Tube(Ink.Curve(false, 5, kn, V.Mix(kn, hock, .45) + new V(o * 1.5, 0), hock), new[] { 9.6 + 1.5 * sit, 8.4, 5.4 })); var cannon = R(Ink.Tube(new[] { hock, V.Mix(hock, A, .5), A + new V(0, -6).Turn(turn) }, new[] { 5.4, 4.9, 6 }));
             V u = (A - hock).Unit; k.Fill(f.With(5, .9, .5), Root(hock), 0, Shag(shin, 26, 5.5, down, near ? 11 : 31), Shag(cannon, 18, 4, down, 17)); k.Fill(w.With(8, .95, .6), Root(H), 0, Shag(thigh, 26, 3.6, new V(o * .4, .9), near ? 71 : 81));
             k.Stroke(Ink.Curve(false, 4, R(V.Mix(H, kn, .25) + new V(o * -4, 0), V.Mix(H, kn, .7) + new V(o * -2, 1), kn + new V(o * -4, 3))), 1.7, w.Shade, .9, false, true, 1); if (!Tiny) for (int i = 0; i < 9; i++) { V p = Root(V.Mix(H, kn, Chance(i + 5)) + new V((Chance(i + 25) - .5) * 17, 0)); k.Stroke(new[] { p, p + new V(o * .8, 4) }, .8, i % 3 == 0 ? w.Light : w.Shade, .8, false, true, 2); }
             // the hoof, split, and the ragged fur over it
-            Func<double, double, V> g = (x, y) => Root(A + new V(x, y).Turn(turn)); k.Fill(Hoof.With(3, .9, .8), Root(A), turn, new[] { g(-6, -11), g(6.4, -11), g(10.6, -.6), g(10.2, 0), g(2.8, 0), g(1.4, -4), g(.2, 0), g(-8.2, 0), g(-8.6, -.8) }); k.Stroke(new[] { g(1.3, -7.6), g(1.4, -2.6) }, 1.2, Line, 1, false, true, 0); k.Stroke(new[] { g(-5.6, -4.6), g(-6.4, -1.2) }, 1, Hoof.Light, .9, false, true, 1); k.Stroke(new[] { g(4.6, -5.6), g(6.6, -1.6) }, 1, Hoof.Light, .9, false, true, 1);
+            Func<double, double, V> g = (x, y) => Root(A + new V(x - 1 + Behind, y).Turn(turn)); k.Fill(Hoof.With(3, .9, .8), Root(A), turn, new[] { g(-6, -11), g(6.4, -11), g(10.6, -.6), g(10.2, 0), g(2.8, 0), g(1.4, -4), g(.2, 0), g(-8.2, 0), g(-8.6, -.8) }); k.Stroke(new[] { g(1.3, -7.6), g(1.4, -2.6) }, 1.2, Line, 1, false, true, 0); k.Stroke(new[] { g(-5.6, -4.6), g(-6.4, -1.2) }, 1, Hoof.Light, .9, false, true, 1); k.Stroke(new[] { g(4.6, -5.6), g(6.6, -1.6) }, 1, Hoof.Light, .9, false, true, 1);
             k.Fill(f.With(3, .9, .5), Root(A), turn, Shag(Ink.Curve(true, 4, g(-6, -15), g(0, -16.5), g(6, -15), g(7, -11.5), g(0, -10.5), g(-6.6, -11.5)), 15, 3.4, new V(0, 1).Turn(turn), 23));
         }
 
@@ -168,7 +168,7 @@ namespace PerchPixies.Shell
         void NearArm() { Arm(true); } void FarArm() { Arm(false); }
         void Arm(bool near)
         {
-            V s = near ? ns : fs, e = near ? ne : fe, h = near ? nh : fh; double ang = near ? nang : fang, grip = Math.Max(0, Math.Min(1, this[near ? J.gripNear : J.gripFar])); int o = near ? -1 : 1; var w = near ? Hide : HideFar; bool iron = Armoured(near), holds = this[J.axe] >= .5 && near != axeInFar; V up = (e - s).Unit, lo = (h - e).Unit;
+            V s = near ? ns : fs, e = near ? ne : fe, h = near ? nh : fh; double ang = near ? nang : fang, grip = Math.Max(0, Math.Min(1, this[near ? J.gripNear : J.gripFar])); int o = near ? -1 : 1; var w = near ? Hide : HideFar; bool iron = near, holds = this[J.axe] >= .5 && near != axeInFar; V up = (e - s).Unit, lo = (h - e).Unit;
             var upper = R(Ink.Tube(Ink.Curve(false, 5, s, V.Mix(s, e, .5) + up.Side * (o * -1.8), e), new[] { 11.5, 11.2, 8 })); var fore = R(Ink.Tube(Ink.Curve(false, 5, e, V.Mix(e, h, .35) + lo.Side * (o * -1.4), h), new[] { 8, 9.6, 5.8 }));
             k.Fill(w.With(7.5, .95, .65), Root(s), 0, R(Ink.Oval(s + new V(-o * 1, -1), 13, 12.4, 0, 30)), upper, fore);
             // cords of muscle, and hair along the forearm
@@ -207,8 +207,8 @@ namespace PerchPixies.Shell
         const double Haft = 52;
         void Axe()
         {
-            double q = Math.Max(0, Math.Min(1, this[J.axe])); q = q * q * (3 - 2 * q); V d1 = V.Down(this[J.axeTurn]); double way = Flipped ? -1 : 1, mix = Math.Max(0, Math.Min(1, this[J.axeSide] * .5 + .5)); V hold = V.Mix(nh + V.Down(nang, 5), fh + V.Down(fang, 5), mix), p1 = hold - d1 * (Haft * this[J.axeGrip]);
-            double back = -146 * way + Lean(); V d0 = V.Down(back), p0 = Mid(.5) - d0 * 22; double turn = back + (Near(this[J.axeTurn], back) - back) * q; V p = V.Mix(p0, p1, q), d = V.Down(turn), n = d.Side; Func<double, double, V> f = (along, across) => Root(p + d * along + n * across);
+            double q = Math.Max(0, Math.Min(1, this[J.axe])); q = q * q * (3 - 2 * q); V d1 = V.Down(this[J.axeTurn]); double mix = Math.Max(0, Math.Min(1, this[J.axeSide] * .5 + .5)); V hold = V.Mix(nh + V.Down(nang, 5), fh + V.Down(fang, 5), mix), p1 = hold - d1 * (Haft * this[J.axeGrip]); double deep = p1.Y + d1.Y * (Haft + 18) - 3; if (d1.Y > .5 && deep > 0) p1 = p1 - d1 * (deep / d1.Y); // it stands on the ground, never in it
+            double back = -146 + Lean(); V d0 = V.Down(back), p0 = Mid(.5) - d0 * 22; double turn = back + (Near(this[J.axeTurn], back) - back) * q; V p = V.Mix(p0, p1, q), d = V.Down(turn), n = d.Side; Func<double, double, V> f = (along, across) => Root(p + d * along + n * across);
             // the haft, bound in rag
             k.Fill(Leather.With(2.4, 1, .8), f(20, 0), -turn, Ink.Tube(new[] { f(-3, 0), f(Haft * .5, .5), f(Haft + 5, 0) }, new[] { 2.5, 2.3, 2.5 })); for (int i = 0; i < 6; i++) k.Stroke(new[] { f(4 + i * 3.4, -2.8), f(6 + i * 3.4, 2.8) }, 1.3, i % 2 == 0 ? Tone(0xA89878, 0xCDBB92) : Line, .95, false, true, 0); k.Fill(Iron.With(2, 1, .9), f(-3, 0), 0, Ink.Oval(f(-4, 0), 3.5, 3.5));
             // two crescent blades, notched by use
@@ -251,12 +251,12 @@ namespace PerchPixies.Shell
             foreach (int s in new[] { -1, 1 }) { P(s * 8, 0, 12, out z); if (z < -4) continue; k.Flat(Ink.Curve(true, 3, P(s * 5, 3, 15.5), P(s * 11, 2, 11), P(s * 9.6, -4, 14), P(s * 5.6, -3, 23)), Hide.Shade, .7); k.Stroke(Ink.Curve(false, 4, P(s * 10, 1, 13), P(s * 8.4, -5, 17), P(s * 6.6, -5, 25)), 1.3, Hide.Shade, .9, false, true, 1); }
             Snout(); Tusks(); foreach (int s in new[] { -1, 1 }) Eye(s);
             // a cut that went through the brow and down the cheek
-            int m = Flipped ? 1 : -1; if (P(m * 9, 6, 14, out z).X > -999 && z > 4) { var c = Ink.Curve(false, 4, P(m * 11.5, 15, 8), P(m * 9.6, 9, 14), P(m * 8, 1, 16), P(m * 8.6, -4, 18)); k.Stroke(c, 2.6 * Big, Hide.Shade, .8, false, false, 1); k.Stroke(c, 1.4 * Big, Scar, 1, false, false, 1); }
+            const int m = -1; if (P(m * 9, 6, 14, out z).X > -999 && z > 4) { var c = Ink.Curve(false, 4, P(m * 11.5, 15, 8), P(m * 9.6, 9, 14), P(m * 8, 1, 16), P(m * 8.6, -4, 18)); k.Stroke(c, 2.6 * Big, Hide.Shade, .8, false, false, 1); k.Stroke(c, 1.4 * Big, Scar, 1, false, false, 1); }
             foreach (int s in new[] { -1, 1 }) { P(s * 14, 11, 0, out z); if (z >= 0) { Ear(s); Horn(s); } } Forelock();
         }
         void Horn(int s)
         {
-            bool broken = s == (Flipped ? 1 : -1) * 1; var c = new List<V> { P(s * 9, 13, 0), P(s * 18, 16.5, -1), P(s * 28, 18, 2), P(s * 34, 25, 7), P(s * 35, 35, 11), P(s * 29, 44, 14) }; var q = Ink.Curve(false, 5, c.ToArray()); double[] rad = { 6.6, 6.2, 5.4, 4.2, 2.7, .5 }; if (broken) { q = q.Take(17).ToArray(); rad = new[] { 6.6, 6.3, 5.7, 4.9, 4 }; }
+            bool broken = s == -1; var c = new List<V> { P(s * 9, 13, 0), P(s * 18, 16.5, -1), P(s * 28, 18, 2), P(s * 34, 25, 7), P(s * 35, 35, 11), P(s * 29, 44, 14) }; var q = Ink.Curve(false, 5, c.ToArray()); double[] rad = { 6.6, 6.2, 5.4, 4.2, 2.7, .5 }; if (broken) { q = q.Take(17).ToArray(); rad = new[] { 6.6, 6.3, 5.7, 4.9, 4 }; }
             var o = Ink.Tube(q, rad.Select(r => r * Big).ToArray()); if (broken) { V e = q[q.Length - 1], d = (e - q[q.Length - 3]).Unit, n = d.Side; o = q.Select((p, i) => { V a = (q[Math.Min(q.Length - 1, i + 1)] - q[Math.Max(0, i - 1)]).Unit.Side; return p + a * (Ink.Lerp(rad, i / (double)(q.Length - 1)) * Big); }).Concat(new[] { e + (d * 5 + n * 2.2) * Big, e + (d * .6 + n * .8) * Big, e + (d * 6.8 - n * 1.6) * Big, e + (d * 1.2 - n * 3) * Big }).Concat(q.Select((p, i) => { V a = (q[Math.Min(q.Length - 1, i + 1)] - q[Math.Max(0, i - 1)]).Unit.Side; return p - a * (Ink.Lerp(rad, i / (double)(q.Length - 1)) * Big); }).Reverse()).ToArray(); }
             k.Fill(Bone.With(4, 1, .8), q[0], 0, o); int dark = Bone.Shade; for (int i = 2; i < q.Length - 6; i += Tiny ? 4 : 2) { V a = (q[i + 1] - q[i - 1]).Unit, n = a.Side; double r = Ink.Lerp(rad, i / (double)(q.Length - 1)) * Big; k.Stroke(Ink.Curve(false, 3, q[i] + n * r, q[i] + a * 1.6, q[i] - n * r), 1.1, dark, .85, false, true, 0); }
             if (!broken) { var tip = q.Skip(q.Length - 9).ToArray(); k.Stroke(tip, 5 * Big, 0x2A1E18, .75, false, true, 0); k.Stroke(new[] { q[8], q[13], q[17] }, 1.2, Bone.Light, .8, false, true, 1); } else k.Stroke(new[] { q[9], q[13], q[16] }, 1, Line, .9, false, true, 1); // a crack running down from the break
@@ -264,7 +264,7 @@ namespace PerchPixies.Shell
         void Ear(int s)
         {
             double fl = this[J.hair] * .2 + this[J.brow] * -3; V a = P(s * 12, 8, -2), b = P(s * 21, 7 + fl, -4), c = P(s * 29, 1 + fl, -4), d = P(s * 21, 0 + fl, -1), e = P(s * 12, 3, 0); k.Fill(HideFar.With(3, .9, .6), a, 0, Shag(Ink.Curve(true, 4, a, b, c, d, e), 14, 2.6, (c - a).Unit, 9 + s)); k.Flat(Ink.Curve(true, 3, V.Mix(a, d, .5), V.Mix(b, d, .5), V.Mix(c, d, .3), d), 0x3A1A18, .8);
-            if (s == (Flipped ? -1 : 1)) { V r = P(s * 22, -1 + fl, -1); k.Stroke(Ink.Oval(r + new V(0, 1.8), 2.3 * Big, 2.7 * Big, 0, 14), 2, Line, 1, true, false, 0); k.Stroke(Ink.Oval(r + new V(0, 1.8), 2.3 * Big, 2.7 * Big, 0, 14), 1, Iron.Light, 1, true, false, 0); }
+            if (s == 1) { V r = P(s * 22, -1 + fl, -1); k.Stroke(Ink.Oval(r + new V(0, 1.8), 2.3 * Big, 2.7 * Big, 0, 14), 2, Line, 1, true, false, 0); k.Stroke(Ink.Oval(r + new V(0, 1.8), 2.3 * Big, 2.7 * Big, 0, 14), 1, Iron.Light, 1, true, false, 0); }
         }
         void Forelock()
         {
@@ -313,7 +313,7 @@ namespace PerchPixies.Shell
         static V[] Risen(double s, double height, IEnumerable<V> p) { double down = height * (1 - s); return p.Select(q => new V(q.X, Math.Min(q.Y + down, 0))).ToArray(); }
         void Throne()
         {
-            double s = Math.Max(0, Math.Min(1.04, this[J.moon])); if (s < .02) return; const double H = 158; V at = new V(0, H * (1 - s)); Func<V[], V[]> f = p => Risen(s, H, p); double was = k.Line; k.Line = 1.1; int w = Flipped ? -1 : 1;
+            double s = Math.Max(0, Math.Min(1.04, this[J.moon])); if (s < .02) return; const double H = 158; V at = new V(0, H * (1 - s)); Func<V[], V[]> f = p => Risen(s, H, p); double was = k.Line; k.Line = 1.1; const int w = 1;
             foreach (int q in new[] { -1, 1 })
             {   // tall posts ending in iron horns
                 k.Fill(Iron.With(3, 1, .9), at, 0, f(Ink.Curve(true, 4, new V(q * 40, -122), new V(q * 50, -128), new V(q * 55, -141), new V(q * 50, -156), new V(q * 47, -142), new V(q * 38, -134)))); k.Fill(Stone.With(5, 1, .7), at, 0, f(new[] { new V(q * 36, 0), new V(q * 37, -60), new V(q * 36, -122), new V(q * 40, -128), new V(q * 48, -124), new V(q * 49, -70), new V(q * 53, 0) }));

@@ -9,7 +9,8 @@ namespace PerchPixies.Core
     public sealed class Settings
     {
         public int FocusMinutes = 20, StretchMinutes = 60, WaterMinutes = 90;
-        public bool StretchOn = true, WaterOn = true, FocusOn = true, ClaudeOn = true, NightOn = true;
+        public bool StretchOn = true, WaterOn = true, FocusOn = true, ClaudeOn = true, NightOn = true, TasksOn = true;
+        public string TasksFile = ""; public int TasksFrom = 9, TasksUntil = 20; // see DayPlan; the hours between which tasks are suggested
         public MouseCombo Combo = MouseCombo.CtrlRight;
         public bool Painted, ShakeOn = true; public int Size; // which of Place.Heights
         public double X = -1; public string Character = "johnny";
@@ -24,12 +25,12 @@ namespace PerchPixies.Core
         { Directory.CreateDirectory(Path.GetDirectoryName(file)); File.WriteAllText(file, new JavaScriptSerializer().Serialize(this)); }
     }
 
-    public enum Nudge { None, Stretch, Water, FocusDone, Thought }
+    public enum Nudge { None, Stretch, Water, FocusDone, Thought, Task }
 
     /// <summary>Counts PC use and says when it is time to stretch, drink or stop focusing.</summary>
     public sealed class Care
     {
-        public readonly Settings S; const double Away = 300;
+        public readonly Settings S; public const double Away = 300;
         double stretch, water, focus; bool waterAsked; readonly Queue<Nudge> ready = new Queue<Nudge>(), held = new Queue<Nudge>();
         public Care(Settings s) { S = s; }
         public bool Focusing { get; private set; }

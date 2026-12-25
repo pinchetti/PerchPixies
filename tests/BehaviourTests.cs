@@ -171,7 +171,7 @@ public static class WaitingTests
         readonly string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pp-wait-" + Guid.NewGuid().ToString("N") + ".json");
         public Settings S = new Settings(); public Pouch P; public Waiting W; public Brain B = new Brain(new Random(1)) { X = 700 }; public DateTime Now = new DateTime(2026, 12, 23, 9, 0, 0); public bool Hidden, On, Moving, Locked;
         public BrainIn I = new BrainIn { CursorDistance = 900, Animations = true, FloorLeft = 0, FloorRight = 1500, Hour = 12 }; public List<string> Clips = new List<string>(), Said = new List<string>(); public List<Nudge> Acted = new List<Nudge>();
-        public Desk() { P = new Pouch(file); W = new Waiting(S, P); B.DrinkFinished += W.HadDrink; }
+        public Desk() { P = new Pouch(file); W = new Waiting(S, P, new DayPlan(S, file + ".today")); B.DrinkFinished += W.HadDrink; }
         public void Run(double seconds)
         {
             for (int n = 0; n < seconds; n++)
@@ -180,14 +180,24 @@ public static class WaitingTests
                 if (Hidden) { W.Hide(); B.Tick(0, I); continue; }
                 for (int k = 0; k < 10; k++)
                 {
-                    I.CursorDistance = On ? 0 : 900; I.Hover = On; string s = W.Looked(On, Moving); if (s != "") Said.Add(s); I.NeedsYou = W.NeedsYou; I.NoteOut = W.Out != null;
+                    I.CursorDistance = On ? 0 : 900; I.Hover = On; string s = W.Looked(On, Moving); if (s != "") Said.Add(s); I.NeedsYou = W.NeedsYou; I.NoteOut = W.Held != null;
                     var a = W.Next(!B.Busy, Now); if (a != Nudge.None) { Acted.Add(a); B.Perform(a); } B.Tick(.1, I); if (Clips.Count == 0 || Clips.Last() != B.Clip) Clips.Add(B.Clip);
                 }
             }
         }
         public void Hook(string e, string project = "demo") { W.Heard(e + "|C:\\a\\" + project + "|" + project, Now); }
         public List<Symbol> Symbols() { var seen = new List<Symbol>(); for (double t = 0; t < 12; t += .1) { var s = W.SymbolAt(t); if (seen.Count == 0 || seen.Last() != s) seen.Add(s); } return seen; }
-        public void Dispose() { System.IO.File.Delete(file); }
+        public void Dispose() { foreach (var f in new[] { file, file + ".today", file + ".plan", file + ".ticks" }) System.IO.File.Delete(f); }
+        /// A planner's file for today: made-up tasks a, b, c... of one hour each.
+        public void Plan(string date, params string[] ids)
+        {
+            S.TasksFile = file + ".plan"; var rows = ids.Select(i => "{\"id\":\"" + i[0] + "\",\"title\":\"made up " + i[0] + "\",\"hours\":1,\"link\":\"" + (i.Contains("!") ? "https://example.com" : "claude://code/new?q=x") + "\"" + (i.Contains("~") ? ",\"quiet\":[[\"09:00\",\"17:00\"]]" : "") + "}");
+            System.IO.File.WriteAllText(S.TasksFile, "{\"date\":\"" + date + "\",\"done_file\":" + new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(file + ".ticks") + ",\"tasks\":[" + string.Join(",", rows) + "]}");
+        }
+        public string Ticks { get { return System.IO.File.Exists(file + ".ticks") ? System.IO.File.ReadAllText(file + ".ticks") : ""; } set { System.IO.File.WriteAllText(file + ".ticks", value); } }
+        public void Restart() { W = new Waiting(S, P, new DayPlan(S, file + ".today")); }
+        /// Answers every task that comes up until the time given; says what came and when.
+        public string Day(int hour, Func<PlanTask, TaskAnswer> say) { var came = new List<string>(); while (Now.Hour < hour) { Run(60); if (W.Task != null) { came.Add(W.Task.Id + Now.ToString("HH:mm")); W.Reply(say(W.Task), Now); } } return string.Join(" ", came); }
     }
 
     [Covers("REQ-060 REQ-062")] public static void waves_until_looked_at()
@@ -210,6 +220,40 @@ public static class WaitingTests
     { using (var d = new Desk()) { d.On = d.Moving = true; d.Run(3); d.Hidden = true; d.Run(2); d.Hook("Notification"); d.Run(60); d.On = d.Moving = false; d.Hidden = false; d.Run(2); Check.Is("needs_you", d.B.Clip, "still wants an answer afterwards"); } }
     [Covers("REQ-081 REQ-060")] public static void turning_the_agents_off_stops_the_wave()
     { using (var d = new Desk()) { d.Hook("UserPromptSubmit", "two"); d.Hook("Notification"); d.Run(3); d.S.ClaudeOn = false; d.Run(2); Check.True(d.B.Clip != "needs_you" && !d.W.AgentsBusy(d.Now), "quiet at once"); } }
+    const string Today = "2026-12-23";
+    static Desk Quiet() { var d = new Desk(); d.S.WaterOn = d.S.StretchOn = false; return d; }
+    static double[] Gaps(string came) { var t = came.Split(' ').Select(c => TimeSpan.Parse(c.Substring(1)).TotalMinutes).ToList(); return t.Skip(1).Select((x, n) => x - t[n]).ToArray(); }
+    [Covers("REQ-090")] public static void tasks_are_spread_over_the_day_best_first()
+    {
+        using (var d = Quiet()) { d.Plan(Today, "a", "b", "c", "d", "e"); string came = d.Day(20, t => TaskAnswer.NotToday); Check.Is("abcde", new string(came.Where(char.IsLetter).ToArray()), "in order, once each: " + came); Check.True(came.StartsWith("a09:0") && Gaps(came).All(g => g >= 120 && g <= 150), "evenly spread: " + came); }
+        using (var d = Quiet()) { d.Now = d.Now.AddHours(8); d.Plan(Today, "a", "b", "c", "d", "e"); string came = d.Day(20, t => TaskAnswer.NotToday); Check.True(Gaps(came).All(g => g >= 45) && came.StartsWith("a17:0"), "a late start does not crowd them: " + came); d.Run(3600); Check.True(d.W.Task == null, "nothing after hours"); }
+    }
+    [Covers("REQ-091 REQ-092")] public static void each_answer_to_a_task_counts()
+    {
+        using (var d = Quiet())
+        {
+            d.Plan(Today, "a", "b", "c"); d.Run(10); Check.Is("a", d.W.Task.Id, "first"); Check.Is("note_out", d.B.Clip, "held out"); d.W.Reply(TaskAnswer.Later, d.Now); Check.Is("bca", string.Concat(d.W.Tasks(d.Now).Select(t => t.Id)), "later: goes to the back");
+            while (d.W.Task == null) d.Run(60); Check.Is("b", d.W.Task.Id, "the next"); d.W.Reply(TaskAnswer.Done, d.Now); Check.Is("{\"item_id\":\"b\",\"date\":\"2026-12-23\",\"done\":true}\n", d.Ticks, "ticked off in the planner"); Check.Is("ca", string.Concat(d.W.Tasks(d.Now).Select(t => t.Id)), "gone");
+            d.Restart(); d.Run(10); Check.Is("ca", string.Concat(d.W.Tasks(d.Now).Select(t => t.Id)), "remembered after a restart"); Check.True(d.W.Task == null, "and not asked again at once"); d.W.Reply(d.W.Tasks(d.Now)[0], TaskAnswer.Start, d.Now); var from = d.Now; while (d.W.Task == null) d.Run(60); Check.Is("a", d.W.Task.Id, "started from the menu, so not suggested"); Check.True((d.Now - from).TotalMinutes >= 60, "left in peace while it is done");
+        }
+    }
+    [Covers("REQ-092")] public static void a_tick_in_the_planner_puts_the_task_away()
+    {
+        using (var d = Quiet())
+        {
+            d.Plan(Today, "a", "b"); d.Run(10); d.Ticks = "not json\n{\"item_id\":\"b\",\"date\":\"2026-12-22\",\"done\":true}\n{\"item_id\":\"a\",\"date\":\"2026-12-23\",\"done\":true}\n"; d.Run(8); Check.Is("b", d.W.Task.Id, "a was ticked there, b only yesterday");
+            d.Plan("2026-12-22", "a", "b"); System.IO.File.SetLastWriteTimeUtc(d.S.TasksFile, DateTime.UtcNow.AddMinutes(1)); d.Run(8); Check.True(d.W.Task == null && d.W.Tasks(d.Now).Count == 0, "yesterday's plan is ignored"); System.IO.File.WriteAllText(d.S.TasksFile, "{half"); System.IO.File.SetLastWriteTimeUtc(d.S.TasksFile, DateTime.UtcNow.AddMinutes(2)); d.Run(8); Check.True(d.W.Task == null, "a damaged file does no harm");
+        }
+    }
+    [Covers("REQ-093 REQ-071 REQ-081")] public static void tasks_wait_for_a_good_moment()
+    {
+        using (var d = Quiet()) { d.Plan(Today, "a", "b"); d.W.StartFocus(); d.Run(600); Check.True(d.W.Task == null, "not while focusing"); d.W.StopFocus(); d.Run(10); Check.Is("a", d.W.Task.Id, "afterwards"); d.Run(601); Check.True(d.W.Task == null, "unanswered: makes way"); Check.Is("ba", string.Concat(d.W.Tasks(d.Now).Select(t => t.Id)), "and comes back later"); }
+        using (var d = Quiet()) { d.Plan(Today, "a"); d.Locked = true; d.Run(60); Check.True(d.W.Task == null, "not to an empty chair"); d.Locked = false; d.Run(10); Check.True(d.W.Task != null, "on coming back"); d.Hidden = true; d.Run(5); Check.True(d.W.Task == null && d.Symbols().Contains(Symbol.Bell), "hidden: a bell"); d.Hidden = false; d.Run(3); Check.True(d.W.Task != null, "and out again"); d.S.TasksOn = false; d.Run(2); Check.True(d.W.Task == null, "turned off"); }
+        using (var d = Quiet()) { d.Plan(Today, "a~", "b"); string came = d.Day(20, t => TaskAnswer.NotToday); Check.True(came.StartsWith("b09:0") && came.Contains("a17:0"), "each task keeps its quiet hours: " + came); }
+        using (var d = Quiet()) { d.P.Add("made up", d.Now, d.Now.AddMinutes(1), 0); d.Plan(Today, "a"); d.Run(70); Check.True(d.W.Task != null && d.W.Out == null, "one thing in hand"); d.W.Reply(TaskAnswer.Later, d.Now); d.Run(5); Check.True(d.W.Out != null, "then the thought"); }
+    }
+    [Covers("REQ-091")] public static void only_links_into_claude_are_kept()
+    { using (var d = Quiet()) { d.Plan(Today, "a!", "b"); d.Run(10); Check.True(d.W.Tasks(d.Now)[0].Link == null && d.W.Tasks(d.Now)[1].Link == "claude://code/new?q=x", "a web address is dropped"); } }
     [Covers("REQ-061")] public static void says_when_a_turn_is_finished()
     { using (var d = new Desk()) { Check.True(!d.W.Heard("UserPromptSubmit|C:\\a\\demo|1", d.Now) && d.W.Heard("Stop|C:\\a\\demo|1", d.Now) && !d.W.Heard("nonsense", d.Now), "only the end of a turn"); } }
 

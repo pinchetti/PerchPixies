@@ -25,7 +25,7 @@ namespace PerchPixies.Shell
 
         Ink k; double[] v; double yaw, pitch, side, now; V hip, neck, head; V[] spine; Trail hang;
         double this[J j] { get { return v[(int)j]; } }
-        public bool Flipped { get; set; } public V FarPaw { get { return Root(farHand); } } public V NearPaw { get { return Root(nearHand); } }
+        public bool Handed { get { return false; } } public bool Flipped { get; set; } public V FarPaw { get { return Root(farHand); } } public V NearPaw { get { return Root(nearHand); } }
 
         public void Draw(Ink ink, double[] pose, Trail trail, double time)
         {

@@ -23,6 +23,7 @@ The program is not signed and it watches the mouse and the clipboard, so Windows
 | Want to | Do this |
 |---|---|
 | Hand over a thought or a reminder | Click the pet and type, for example `call the dentist at 3`, then Enter |
+| Be told what to do next | Optional: point the pet at a file with today's tasks (`docs/tasks-file.md`). It suggests them one by one, and a click prepares a Claude Code session |
 | Get back something you copied | Hold Ctrl, right-click anywhere, scroll or point, let go, then Ctrl+V |
 | The same from the keyboard | Ctrl+Alt+V, arrows, Enter |
 | Focus, "I had a drink", settings | Right-click the pet, or Ctrl+Alt+J |

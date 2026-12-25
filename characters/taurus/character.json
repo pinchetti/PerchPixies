@@ -569,7 +569,8 @@
      1.0
     ]
    ],
-   "stance": "sit"
+   "stance": "sit",
+   "turns": "none"
   },
   "stand_to_sit": {
    "length": 1.5,
@@ -1057,7 +1058,8 @@
      1.5,
      1.0
     ]
-   ]
+   ],
+   "turns": "none"
   },
   "sit_to_stand": {
    "length": 1.5,
@@ -1545,7 +1547,8 @@
      1.5,
      0
     ]
-   ]
+   ],
+   "turns": "none"
   },
   "waiting": {
    "length": 30,
@@ -3518,7 +3521,8 @@
      0
     ]
    ],
-   "stance": "sit"
+   "stance": "sit",
+   "turns": "none"
   },
   "idle_look": {
    "length": 5.4,
@@ -4124,7 +4128,8 @@
      6.5,
      0
     ]
-   ]
+   ],
+   "turns": "none"
   },
   "idle_edge": {
    "length": 7,
@@ -4518,7 +4523,8 @@
      7,
      0.2
     ]
-   ]
+   ],
+   "turns": "none"
   },
   "idle_chop": {
    "length": 4.6,
@@ -5270,7 +5276,8 @@
      4.6,
      0
     ]
-   ]
+   ],
+   "turns": "none"
   },
   "idle_knuckles": {
    "length": 5,
@@ -5604,7 +5611,8 @@
      5,
      0
     ]
-   ]
+   ],
+   "turns": "none"
   },
   "idle_sit": {
    "length": 18,
@@ -6207,7 +6215,8 @@
      0
     ]
    ],
-   "stance": "sit"
+   "stance": "sit",
+   "turns": "none"
   },
   "idle_stomp": {
    "length": 2.8,
@@ -7179,7 +7188,8 @@
      6.4,
      0
     ]
-   ]
+   ],
+   "turns": "none"
   },
   "walk": {
    "length": 1.3,
@@ -8329,7 +8339,8 @@
      0
     ]
    ],
-   "stance": "sit"
+   "stance": "sit",
+   "turns": "none"
   },
   "petted": {
    "length": 3,
@@ -9044,7 +9055,8 @@
     ]
    ],
    "stance": "sit",
-   "follow": 0
+   "follow": 0,
+   "turns": "none"
   },
   "dragged": {
    "length": 1.4,
@@ -10716,7 +10728,8 @@
      0.7
     ]
    ],
-   "follow": 0
+   "follow": 0,
+   "turns": "all"
   },
   "refreshed": {
    "length": 1.6,
@@ -10919,7 +10932,8 @@
      1.0
     ]
    ],
-   "follow": 0
+   "follow": 0,
+   "turns": "none"
   },
   "stretch": {
    "length": 31,
@@ -13604,7 +13618,8 @@
      29.9,
      "Good. Back to the fight."
     ]
-   ]
+   ],
+   "turns": "none"
   },
   "focus_done": {
    "length": 3.6,
@@ -14299,7 +14314,8 @@
      0
     ]
    ],
-   "follow": 0
+   "follow": 0,
+   "turns": "none"
   },
   "all_done": {
    "length": 3,
@@ -14994,7 +15010,8 @@
      0
     ]
    ],
-   "follow": 0
+   "follow": 0,
+   "turns": "none"
   },
   "work": {
    "length": 6,
@@ -15797,7 +15814,8 @@
      1.0
     ]
    ],
-   "stance": "sit"
+   "stance": "sit",
+   "turns": "none"
   },
   "yawn": {
    "length": 4.4,
@@ -16036,7 +16054,8 @@
      0
     ]
    ],
-   "follow": 0
+   "follow": 0,
+   "turns": "none"
   },
   "asleep": {
    "length": 6,
@@ -16336,7 +16355,8 @@
     ]
    ],
    "stance": "sit",
-   "follow": 0
+   "follow": 0,
+   "turns": "none"
   },
   "needs_you": {
    "length": 60,
@@ -29103,7 +29123,8 @@
      0.8
     ]
    ],
-   "follow": 0
+   "follow": 0,
+   "turns": "none"
   },
   "note_out": {
    "length": 3,
@@ -29220,7 +29241,8 @@
      0.08
     ]
    ],
-   "follow": 0.6
+   "follow": 0.6,
+   "turns": "none"
   },
   "hold_up": {
    "length": 3,
@@ -29285,7 +29307,8 @@
      0.1
     ]
    ],
-   "follow": 0.6
+   "follow": 0.6,
+   "turns": "none"
   },
   "appear": {
    "length": 5,
@@ -33652,7 +33675,8 @@
      5.5,
      1
     ]
-   ]
+   ],
+   "turns": "none"
   }
  }
 }

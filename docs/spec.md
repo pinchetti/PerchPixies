@@ -83,6 +83,7 @@ A small original creature that lives on the Windows taskbar. It holds your last 
 | REQ-028.1 | 1 | The right-click menu shall let the user choose which character is on screen. |
 | REQ-028.2 | 1 | Where a character is drawn by code, every change from one pose to another shall be a continuous movement, including sitting down, getting up and turning round. |
 | REQ-028.3 | 1 | If the chosen character cannot be loaded or drawn, then the pet shall bring out one that works, say so in a bubble, and start with that one next time. Choosing such a character in the menu shall leave the present one on screen. (Added 25 Dec 2026, after the program stopped at every start.) |
+| REQ-028.4 | 1 | Where a character's two sides differ (Taurus: one armoured arm, one axe hand), turning round shall move its head, lean and feet, and shall never swap its arms, armour, shading or weapon. (Added 25 Dec 2026.) |
 | REQ-029.1 | 1 | Virgo shall stand 10% taller than the chosen size, and at small sizes be drawn with bolder colours, heavier outlines, fewer fine lines and a thin pale edge. Large sizes keep every detail. (23 Dec 2026.) |
 | REQ-029.2 | 1 | Taurus shall look grittier than the others (scars, iron, a stained axe) and stand about a quarter taller than Johnny. (25 Dec 2026.) |
 | REQ-029 | 1 | The system shall draw the pet as pixel art by default, about 66 pixels tall at 100% scaling (165 on the user's screen), with every part on one even pixel grid, and offer the painted look and three other sizes in the right-click menu. (Changed 23 Dec 2026: first cut to a quarter because he took up too much space, then made 50% bigger.) |
@@ -145,6 +146,18 @@ A small original creature that lives on the Windows taskbar. It holds your last 
 | REQ-064 | 1 | Where the character charges the screen to get attention (Taurus), it shall run back until it is about 10% smaller, paw the ground, charge, and crack the screen where it hits: a small circle with cracks running out of it, and a shake of under half a second. The crack shall clear by itself within 4 seconds and let every click through. The shake shall not move any real window: a picture of the screen, kept in memory only, moves in front of it. The menu shall offer to turn the shake off, and neither shall appear while Windows animations are off. (25 Dec 2026.) |
 | REQ-065 | 1 | While a Claude Code or Hermes session on this PC is working, a character with a seat for it (Taurus: his throne) shall sit and wait there until it finishes, needs an answer, or has been silent for 30 minutes. Hermes reports through its own hooks, see `hermes-hooks.yaml`. (25 Dec 2026.) |
 
+### Tasks for today
+
+Added 25 Dec 2026. The tasks come from a file a planner writes each morning (`docs/tasks-file.md`).
+
+| ID | Step | Requirement |
+|---|---|---|
+| REQ-090 | 1 | Where a tasks file is set, the pet shall suggest today's open tasks one at a time, best first, spread over what is left of the day between 9 am and 8 pm, at least 45 minutes apart. |
+| REQ-091 | 1 | When the user clicks a task's start button, the system shall open its link, which prepares a Claude Code session with that task filled in and does not send it. Only `claude://` links shall be opened. |
+| REQ-092 | 1 | A suggested task shall offer "Later", "Not today" and "Done". "Done" ticks it off in the planner too, and a task ticked there shall not be suggested. The answers shall outlast a restart. |
+| REQ-093 | 1 | While the user is focusing or away, the pet shall not suggest a task. If a suggestion is not answered for 10 minutes, then the pet shall put it away and bring it back later. |
+| REQ-094 | 1 | The right-click menu shall list today's open tasks, each with its start button, "Done" and "Not today". |
+
 ### Focus and care
 
 | ID | Step | Requirement |
@@ -170,6 +183,7 @@ A small original creature that lives on the Windows taskbar. It holds your last 
 |---|---|---|
 | Copied item | type, content, time copied | Memory only, five at most |
 | Thought | text, created, due (optional), state (held, shown, done) | On this PC until marked done |
+| Task of today | read from the planner's file; the answers given today | On this PC, until the next day |
 | Settings | shortcut, reminders on or off, position | On this PC |
 | Counters | time since last stretch and last drink | Memory only |
 

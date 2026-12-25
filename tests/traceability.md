@@ -20,6 +20,7 @@ Made by `python tests/make_matrix.py`. Rule tests run with `test.cmd`; files und
 | REQ-028.1 | The right-click menu shall let the user choose which character is on scre… | - | manual M12 |
 | REQ-028.2 | Where a character is drawn by code, every change from one pose to anot… | - | windows/WindowsTests.cs |
 | REQ-028.3 | If the chosen character cannot be loaded or drawn, then the pet shall … | - | windows/WindowsTests.cs |
+| REQ-028.4 | Where a character's two sides differ (Taurus: one armoured arm, one ax… | - | windows/WindowsTests.cs |
 | REQ-029.1 | Virgo shall stand 10% taller than the chosen size, and at small sizes … | - | windows/WindowsTests.cs |
 | REQ-029.2 | Taurus shall look grittier than the others (scars, iron, a stained axe… | - | `art-source/taurus/taurus-character-sheet.jpg`, by eye |
 | REQ-029 | The system shall draw the pet as pixel art by default, about 66 pixels… | PlaceTests.whole_pixels_at_every_scale | windows/WindowsTests.cs |
@@ -62,8 +63,13 @@ Made by `python tests/make_matrix.py`. Rule tests run with `test.cmd`; files und
 | REQ-063 | If the pet is not running, then Claude Code shall carry on without an … | - | windows/notify.py |
 | REQ-064 | Where the character charges the screen to get attention (Taurus), it s… | - | windows/WindowsTests.cs, manual M15 |
 | REQ-065 | While a Claude Code or Hermes session on this PC is working, a charact… | BrainTests.waits_while_someone_works<br>ClaudeTests.knows_who_is_still_working<br>ClaudeTests.understands_hermes | - |
+| REQ-090 | Where a tasks file is set, the pet shall suggest today's open tasks on… | WaitingTests.tasks_are_spread_over_the_day_best_first | - |
+| REQ-091 | When the user clicks a task's start button, the system shall open its lin… | WaitingTests.each_answer_to_a_task_counts<br>WaitingTests.only_links_into_claude_are_kept | manual M16 |
+| REQ-092 | A suggested task shall offer "Later", "Not today" and "Done". "Done" t… | WaitingTests.each_answer_to_a_task_counts<br>WaitingTests.a_tick_in_the_planner_puts_the_task_away | - |
+| REQ-093 | While the user is focusing or away, the pet shall not suggest a task. If … | WaitingTests.tasks_wait_for_a_good_moment | - |
+| REQ-094 | The right-click menu shall list today's open tasks, each with its star… | - | manual M16 |
 | REQ-070 | When the user picks "Focus" from the right-click menu, the pet shall sett… | BrainTests.works_during_focus<br>CareTests.focus_lasts_20_minutes<br>CareTests.stopping_focus_early_is_quiet | - |
-| REQ-071 | While a focus session is running, the system shall hold stretch and wa… | CareTests.focus_holds_the_others_until_after<br>WaitingTests.focus_holds_reminders_but_not_timed_thoughts | - |
+| REQ-071 | While a focus session is running, the system shall hold stretch and wa… | CareTests.focus_holds_the_others_until_after<br>WaitingTests.tasks_wait_for_a_good_moment<br>WaitingTests.focus_holds_reminders_but_not_timed_thoughts | - |
 | REQ-072 | When 60 minutes of PC use pass without a stretch, the pet shall do a b… | BrainTests.stretches_big<br>CareTests.a_stretch_after_60_minutes | - |
 | REQ-072.1 | Where the character has a guided stretch, it shall lead the user through … | - | windows/WindowsTests.cs |
 | REQ-073 | When 90 minutes of PC use pass without a drink, the pet shall become d… | CareTests.droopy_after_90_minutes<br>CareTests.water_waits_for_the_fountain_click<br>WaitingTests.a_thirsty_pet_shows_its_drop_when_hidden | - |
@@ -74,7 +80,7 @@ Made by `python tests/make_matrix.py`. Rule tests run with `test.cmd`; files und
 | REQ-078 | When the user picks "I had a stretch" from the right-click menu, the pet … | BrainTests.stretches_big<br>CareTests.a_stretch_restarts_the_count | - |
 | REQ-079 | While the PC is locked or unused for more than 5 minutes, the system s… | CareTests.counts_pause_when_locked_or_unused | manual M7 |
 | REQ-080 | While it is between 10 pm and 6 am, the pet shall yawn now and then an… | BrainTests.yawns_and_curls_up_at_night | - |
-| REQ-081 | The right-click menu shall let the user turn each reminder off separately… | CareTests.each_reminder_can_be_off<br>SettingsTests.settings_are_remembered<br>WaitingTests.turning_the_agents_off_stops_the_wave<br>WaitingTests.water_turned_off_and_on_again_still_reminds | manual M6 |
+| REQ-081 | The right-click menu shall let the user turn each reminder off separately… | CareTests.each_reminder_can_be_off<br>SettingsTests.settings_are_remembered<br>WaitingTests.turning_the_agents_off_stops_the_wave<br>WaitingTests.tasks_wait_for_a_good_moment<br>WaitingTests.water_turned_off_and_on_again_still_reminds | manual M6 |
 | REQ-082 | The right-click menu shall let the user change the focus, stretch and wat… | CareTests.times_can_change<br>SettingsTests.settings_are_remembered | - |
 | NFR-001 | The clipboard list opens within 150 ms. | - | windows/WindowsTests.cs, windows/live_mouse.py |
 | NFR-002 | The pet uses under 2% of the processor on average while idle, measured… | - | windows/measure.py |

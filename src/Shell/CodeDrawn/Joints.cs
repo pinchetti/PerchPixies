@@ -132,6 +132,9 @@ namespace PerchPixies.Shell
         public static readonly Dictionary<string, int> Named = All.ToDictionary(j => j.Id.ToString(), j => (int)j.Id);
         /// <summary>Standing at ease.</summary>
         public static double[] Ease() { return All.Select(j => j.Ease).ToArray(); }
+        static readonly J[] Weapon = { J.axeTurn, J.axeSide }, Arms = { J.armNear, J.elbowNear, J.handNear, J.reachNear, J.gripNear, J.armFar, J.elbowFar, J.handFar, J.reachFar, J.gripFar };
+        /// <summary>Points a pose to the left for someone whose sides differ: head, lean and feet turn, the arms stay where they are unless they reach that way too, and the weapon never changes hands.</summary>
+        public static void Face(double[] v, bool arms) { var was = (double[])v.Clone(); Swap(v); foreach (var j in arms ? Weapon : Weapon.Concat(Arms)) v[(int)j] = was[(int)j]; }
         /// <summary>Turns a pose round, on the spot.</summary>
         public static void Swap(double[] v)
         {
