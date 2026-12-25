@@ -59,6 +59,8 @@ namespace PerchPixies.Shell
     {
         readonly TextBox box = new TextBox(); readonly Label note = new Label(); readonly Button[] chips; float s = 1; string draft = ""; Point tip; bool closing;
         public event Action<string, DateTime?, int> Keep = delegate { };
+        /// <summary>Something for today's list. The bubble stays open for the next one (REQ-095).</summary>
+        public event Action<string> List = delegate { }; bool listing; int added;
         public Func<DateTime> Now = () => DateTime.Now;
 
         public ThoughtBubble()
@@ -73,8 +75,9 @@ namespace PerchPixies.Shell
         }
         protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x80; p.ClassStyle |= 0x20000; return p; } }
 
-        public void Open(Point tip)
+        public void Open(Point tip, bool list = false)
         {
+            if (list != listing) draft = ""; listing = list; added = 0;
             this.tip = tip; s = Native.DpiAt(tip.X, tip.Y) / 96f; box.Font = Style.Font(16, s); note.Font = Style.Font(13, s); foreach (var c in chips) c.Font = Style.Font(13, s);
             closing = false; box.Text = draft; Arrange(false); Preview(false); Show(); Native.SetForegroundWindow(Handle); Activate(); box.Focus(); box.SelectionStart = box.TextLength;
         }
@@ -94,6 +97,7 @@ namespace PerchPixies.Shell
         ParsedThought Preview(bool entered)
         {
             var p = TimeParser.Parse(box.Text, Now()); bool blank = box.Text.Trim() == "";
+            if (listing) { note.ForeColor = Style.Soft; note.Text = !blank ? "Enter puts it on today's list" : added == 0 ? "One thing to do today" : "Got it, that's " + added + ". Another one? Esc when you're done"; if (chips[0].Visible) Arrange(false); return p; }
             note.ForeColor = p.Status == TimeStatus.Understood ? Style.Violet : Style.Soft;
             note.Text = blank ? "Try: call the dentist at 3" : p.Status == TimeStatus.Understood ? "⏰ " + TimeParser.Say(p.Due.Value, p.RepeatMinutes, Now()) : p.Status == TimeStatus.Unclear ? (entered ? "I can't work out that time. Pick one, or reword it:" : "Hmm, when is that?") : "Enter tucks it in my pouch";
             bool choices = entered && p.Status == TimeStatus.Unclear && !blank; if (choices != chips[0].Visible) Arrange(choices); return p;
@@ -101,6 +105,7 @@ namespace PerchPixies.Shell
         void Enter_()
         {
             if (box.Text.Trim() == "") { Away(); return; }
+            if (listing) { string t = box.Text.Trim(); added++; box.Text = ""; Preview(false); List(t); return; }
             var p = Preview(true); if (p.Status == TimeStatus.Unclear) return;
             Finish(p.Text, p.Due, p.RepeatMinutes);
         }

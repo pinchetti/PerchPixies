@@ -30,6 +30,11 @@ public static class CareTests
         Check.Is(1, Use(c, 1.1).Count, "carries on where it was");
         var d = New(); Check.Is(1, Use(d, 61, 200).Count, "a short pause still counts as use");
     }
+    [Covers("REQ-079.1")] public static void a_restart_keeps_the_count()
+    {
+        var t = new DateTime(2030, 1, 1, 9, 0, 0); var c = New(); Use(c, 80); c.Remember(t); var d = new Care(c.S); d.Resume(t.AddMinutes(20)); Check.Is(1, Use(d, 11).Count(n => n == Nudge.Water), "80 minutes before the restart and 10 after it");
+        var late = new Care(c.S); late.Resume(t.AddHours(5)); Check.Is(0, Use(late, 11).Count, "a new day starts afresh"); var odd = New(); odd.S.CountedAt = "nonsense"; odd.S.WaterSoFar = 9999; odd.Resume(t); Check.Is(0, Use(odd, 11).Count, "an unreadable time is no time");
+    }
     [Covers("REQ-070")] public static void focus_lasts_20_minutes()
     { var c = New(); c.StartFocus(); Check.True(c.Focusing, "started"); Check.Is(0, Use(c, 19.9).Count, "quiet"); Check.True(Use(c, 0.2).SequenceEqual(new[] { Nudge.FocusDone }), "done"); Check.True(!c.Focusing, "ended"); }
     [Covers("REQ-071")] public static void focus_holds_the_others_until_after()
@@ -58,9 +63,23 @@ public static class BrainTests
     }
     [Covers("REQ-065")] public static void waits_while_someone_works()
     {
-        var w = new World(); w.I.AgentsBusy = true; w.Run(3); var seen = new HashSet<string>(); w.Run(300, () => seen.Add(w.B.Clip)); Check.True(seen.Contains("waiting") && !seen.Contains("walk") && !seen.Any(s => s.StartsWith("idle_")), "stays on the seat: " + string.Join(" ", seen));
+        var w = new World(); w.B.Length = c => c == "waiting" ? 30 : 3; w.I.AgentsBusy = true; w.Run(16); Check.Is("waiting", w.B.Clip, "sits down to wait soon after it starts");
+        double n = 0, sat = 0; var seen = new HashSet<string>(); w.Run(3600, () => { n++; if (w.B.Clip == "waiting") sat++; seen.Add(w.B.Clip); }); Check.True(sat / n > .05 && sat / n < .25, "looks in now and then, not all day: " + sat / n); Check.True(seen.Contains("walk") && seen.Contains("idle_look"), "and lives his life in between");
+        int guard = 0; while (w.B.Clip != "waiting" && guard++ < 9000) w.B.Tick(.05, w.I); w.Run(1); w.B.WindowOpened(); w.Run(.2); Check.Is("curious", w.B.Clip, "looks up"); w.Run(3); Check.Is("waiting", w.B.Clip, "without leaving his seat");
+        w.I.AgentsBusy = false; w.Run(.2); Check.True(w.B.Clip != "waiting", "up as soon as it is finished"); w.I.AgentsBusy = true;
         w.I.CursorDistance = 20; w.Run(2); Check.True(w.B.Clip.StartsWith("attention"), "the cursor still gets attention: " + w.B.Clip); w.I.CursorDistance = 900; w.I.NeedsYou = true; w.Run(6); Check.Is("needs_you", w.B.Clip, "a question comes first"); w.I.NeedsYou = false;
         w.I.AgentsBusy = false; seen.Clear(); w.Run(300, () => seen.Add(w.B.Clip)); Check.True(seen.Contains("walk"), "gets up afterwards");
+    }
+    [Covers("REQ-064.1")] public static void the_showpiece_comes_once_or_twice_an_hour()
+    {
+        var w = new World(4); w.B.Stunt = "charge"; w.B.Length = c => c == "charge" ? 10 : 3; var at = new List<double>(); double t = 0; string was = ""; w.Run(4 * 3600, () => { t += .05; if (w.B.Clip == "charge" && was != "charge") at.Add(t); was = w.B.Clip; });
+        Check.True(at.Count >= 5 && at.Count <= 9, "in four hours: " + at.Count); Check.True(at[0] > 590 && at[0] < 1300, "not straight away"); for (int k = 1; k < at.Count; k++) Check.True(at[k] - at[k - 1] > 1490, "well apart");
+        var v = new World(); v.B.Stunt = "charge"; v.I.Animations = false; v.Run(4000, () => Check.True(v.B.Clip != "charge", "not with animations off")); var plain = new World(); plain.Run(4000, () => Check.True(plain.B.Clip != "charge", "only for who has one"));
+    }
+    [Covers("REQ-061 REQ-064.1")] public static void a_finished_agent_sometimes_gets_the_showpiece()
+    {
+        int big = 0, small = 0; for (int seed = 0; seed < 60; seed++) { var w = new World(seed); w.B.Stunt = "charge"; w.Run(1); w.B.AgentFinished(false); w.Run(.2); if (w.B.Clip == "charge") big++; else if (w.B.Clip == "all_done") small++; } Check.Is(60, big + small, "always one of the two"); Check.True(big >= 10 && big <= 32, "about one in three: " + big);
+        for (int seed = 0; seed < 30; seed++) { var w = new World(seed); w.B.Stunt = "charge"; w.Run(1); w.B.AgentFinished(true); w.Run(.2); Check.Is("all_done", w.B.Clip, "never while focusing"); w.B.Show("charge"); w.Run(12); w.B.AgentFinished(false); w.Run(.2); Check.Is("all_done", w.B.Clip, "nor right after the last one"); }
     }
     [Covers("REQ-002")] public static void walks_sometimes_and_rests_between()
     {
@@ -202,6 +221,7 @@ public static class WaitingTests
         public string Task { get { return W.Held != null && W.Held.About is PlanTask ? ((PlanTask)W.Held.About).Id : null; } } public string Out { get { return W.Held != null && W.Held.About is Thought ? W.Held.Text : null; } }
         /// Clicks a button on the card that is held out.
         public void Answer(string say) { W.Answer(W.Held, W.Held.InHand.Single(a => a.Say == say), Now); }
+        public string Names { get { return string.Join(",", W.Tasks(Now).Select(t => t.Name)); } }
         public string Tasks { get { return string.Concat(W.Tasks(Now).Select(t => ((PlanTask)t.About).Id)); } }
     }
 
@@ -256,6 +276,51 @@ public static class WaitingTests
         using (var d = Quiet()) { d.Plan(Today, "a"); d.Locked = true; d.Run(60); Check.True(d.Task == null, "not to an empty chair"); d.Locked = false; d.Run(10); Check.True(d.Task != null, "on coming back"); d.Hidden = true; d.Run(5); Check.True(d.Task == null && d.Symbols().Contains(Symbol.Bell), "hidden: a bell"); d.Hidden = false; d.Run(3); Check.True(d.Task != null, "and out again"); d.S.TasksOn = false; d.Run(2); Check.True(d.Task == null, "turned off"); }
         using (var d = Quiet()) { d.Plan(Today, "a~", "b"); string came = d.Day(20, "Not today"); Check.True(came.StartsWith("b09:0") && came.Contains("a17:0"), "each task keeps its quiet hours: " + came); }
         using (var d = Quiet()) { d.P.Add("made up", d.Now, d.Now.AddMinutes(1), 0); d.Plan(Today, "a"); d.Run(70); Check.True(d.Task != null && d.Out == null, "one thing in hand"); d.Answer("Later"); d.Run(5); Check.True(d.Out != null, "then the thought"); }
+    }
+    [Covers("REQ-095 REQ-096")] public static void a_typed_list_is_suggested_and_carried_over()
+    {
+        using (var d = Quiet())
+        {
+            d.W.AddTask("  made up one ", d.Now); d.W.AddTask("made up two", d.Now); d.W.AddTask("   ", d.Now); Check.Is("made up one,made up two", d.Names, "listed as typed"); d.Run(600); Check.True(d.Task == null, "not straight away"); d.Run(2200); Check.Is("Next up: made up one", d.W.Held.Says(d.Now), "suggested later"); Check.True(d.W.Held.InHand.All(a => a.Link == null), "nothing to start");
+            d.Answer("Done"); d.W.AddTask("made up three", d.Now); d.Restart(); d.Run(10); Check.Is("made up two,made up three", d.Names, "outlasts a restart"); d.W.Answer(d.W.Tasks(d.Now)[1], d.W.Tasks(d.Now)[1].InMenu.Single(a => a.Say == "Not today"), d.Now); Check.Is("made up two", d.Names, "not today");
+            d.Now = d.Now.Date.AddDays(1).AddHours(9); d.Run(10); Check.Is("made up two,made up three", d.Names, "what was not done moves on, what was done does not"); d.W.Answer(d.W.Tasks(d.Now)[0], d.W.Tasks(d.Now)[0].InMenu.Single(a => a.Say == "Take it off the list"), d.Now); d.Now = d.Now.AddDays(3); d.Run(10); Check.Is("made up three", d.Names, "taken off for good, the other still there days later");
+        }
+        using (var d = Quiet()) { d.Plan(Today, "a", "b"); d.Run(10); d.Answer("Later"); d.W.AddTask("made up mine", d.Now); d.Run(10); Check.Is("made up mine,made up b,made up a", d.Names, "beside a planner's file"); d.W.Answer(d.W.Tasks(d.Now)[0], d.W.Tasks(d.Now)[0].InMenu.Single(a => a.Say == "Done"), d.Now); Check.Is("", d.Ticks, "the planner is not told about it"); }
+    }
+    [Covers("REQ-097")] public static void the_day_ends_with_a_recap()
+    {
+        using (var d = Quiet())
+        {
+            d.Plan(Today, "a", "b"); d.W.AddTask("made up mine", d.Now); d.W.AddTask("made up other", d.Now); d.W.Answer(d.W.Tasks(d.Now)[0], d.W.Tasks(d.Now)[0].InMenu.Single(a => a.Say == "Done"), d.Now); d.Ticks = "{\"item_id\":\"a\",\"date\":\"2026-12-23\",\"done\":true}\n";
+            d.W.Agenda.Take("one", new List<CalEvent> { new CalEvent { Title = "made up call", Start = d.Now.Date.AddDays(1).AddHours(9.5), End = d.Now.Date.AddDays(1).AddHours(10), Uid = "x" } }); d.Now = d.Now.Date.AddHours(20); d.Locked = true; d.Run(30); Check.True(d.W.Held == null, "not to an empty chair"); d.Locked = false; d.Run(10);
+            Check.Is(Nudge.Recap, d.W.Held.Nudge, "the recap"); Check.Is("You got 2 of 4 done today.", d.W.Held.Says(d.Now), "how it went"); Check.Is("Done: made up mine, made up a\nOn to tomorrow: made up other\nStill open: made up b\nTomorrow starts with made up call at 9:30 am", d.W.Held.Small(d.Now), "what, and what is next");
+            d.Answer("Thanks"); d.Run(60); Check.True(d.W.Held == null, "once"); d.Restart(); d.Run(60); Check.True(d.W.Held == null, "also after a restart"); Check.Is("You got 2 of 4 done today.", d.W.Recap(d.Now).Says(d.Now), "but still there to ask for");
+        }
+        using (var d = Quiet()) { d.Now = d.Now.Date.AddHours(20); d.Run(60); Check.True(d.W.Held == null, "nothing on the list, nothing to say"); d.W.AddTask("made up", d.Now); d.S.RecapOn = false; d.Run(60); Check.True(d.W.Held == null, "turned off"); d.S.RecapOn = true; d.Run(5); Check.Is(Nudge.Recap, d.W.Held.Nudge, "turned on"); d.Run(601); Check.True(d.W.Held == null, "unanswered: put away"); d.Run(900); Check.True(d.W.Held == null, "and not brought back"); }
+    }
+    static CalEvent At(Desk d, double minutes, double lasts = 30, string title = "made up call", string link = null, bool free = false) { var t = d.Now.AddMinutes(minutes); return new CalEvent { Title = title, Start = t, End = t.AddMinutes(lasts), Uid = title, Link = link, Free = free }; }
+    [Covers("REQ-100 REQ-101")] public static void says_when_something_is_about_to_start()
+    {
+        using (var d = Quiet())
+        {
+            d.W.Agenda.Take("one", new List<CalEvent> { At(d, 20, link: "https://zoom.us/j/1"), At(d, 20.0), At(d, 5000) }); d.W.Agenda.Take("two", new List<CalEvent> { At(d, 20) }); d.Run(9 * 60); Check.True(d.W.Held == null, "not yet"); d.Run(62); Check.Is("made up call starts in 10 minutes", d.W.Held.Says(d.Now), "ten minutes before"); Check.Is("note_out", d.B.Clip, "held out");
+            d.Run(240); Check.Is("made up call starts in 6 minutes", d.W.Held.Says(d.Now), "counts down"); Check.Is("9:20 am to 9:50 am", d.W.Held.Small(d.Now), "from when to when"); Check.Is("Join,OK", string.Join(",", d.W.Held.InHand.Select(a => a.Say)), "with the way in"); Check.Is("https://zoom.us/j/1", d.W.Held.InHand[0].Link, "the link"); d.Answer("OK"); d.Run(1200); Check.True(d.W.Held == null, "once, though it is in two calendars");
+        }
+        using (var d = Quiet()) { d.W.Agenda.Take("one", new List<CalEvent> { At(d, 5) }); d.Run(3); Check.True(d.W.Held != null, "made at the last minute"); d.Run(302); Check.Is("made up call is starting now", d.W.Held.Says(d.Now), "now"); d.Run(200); Check.True(d.W.Held == null, "goes away by itself"); d.Run(60); Check.True(d.W.Held == null, "for good"); }
+        using (var d = Quiet()) { var e = At(d, 5); d.W.Agenda.Take("one", new List<CalEvent> { e }); d.Run(3); d.W.Agenda.Take("one", new List<CalEvent>()); d.Run(3); Check.True(d.W.Held == null, "called off"); e.Start = e.Start.AddMinutes(30); d.W.Agenda.Take("one", new List<CalEvent> { e }); d.Run(3); Check.True(d.W.Held == null, "moved"); d.Run(25 * 60); Check.True(d.W.Held != null, "said at its new time"); d.S.CalendarOn = false; d.Run(2); Check.True(d.W.Held == null, "turned off"); }
+        using (var d = Quiet()) { d.S.CalendarMinutes = 2; d.W.Agenda.Take("one", new List<CalEvent> { At(d, 5) }); d.Run(170); Check.True(d.W.Held == null, "the time is yours to choose"); d.Run(20); Check.True(d.W.Held != null, "two minutes"); }
+    }
+    [Covers("REQ-101")] public static void an_event_goes_before_everything_else()
+    {
+        using (var d = Quiet()) { d.Plan(Today, "a"); d.P.Add("made up thought", d.Now, d.Now.AddSeconds(5), 0); d.W.Agenda.Take("one", new List<CalEvent> { At(d, 11) }); d.Run(20); Check.True(d.W.Held != null && d.W.Held.Nudge != Nudge.Event, "something else is out"); d.Run(60); Check.Is(Nudge.Event, d.W.Held.Nudge, "makes way"); d.Answer("OK"); d.Run(3); Check.Is("made up thought", d.Out, "and comes back"); }
+        using (var d = Quiet()) { d.W.StartFocus(); d.W.Agenda.Take("one", new List<CalEvent> { At(d, 5) }); d.Run(5); Check.True(d.W.Held != null, "also during focus"); }
+        using (var d = Quiet()) { d.W.Agenda.Take("one", new List<CalEvent> { At(d, 5) }); d.Hidden = true; d.Run(5); Check.True(d.Symbols().Contains(Symbol.Bell), "hidden: a bell"); d.Hidden = false; d.Run(3); Check.True(d.W.Held != null, "and out"); }
+        using (var d = Quiet()) { d.W.Agenda.Take("one", new List<CalEvent> { At(d, 5) }); d.W.Beat(1, 0, false, d.Now); Check.Is(Nudge.None, d.W.Next(false, d.Now), "not while he comes or goes"); Check.Is(Nudge.Event, d.W.Next(false, d.Now, true), "but in the middle of a drink he will"); }
+    }
+    [Covers("REQ-103")] public static void no_task_during_a_meeting()
+    {
+        using (var d = Quiet()) { d.Plan(Today, "a", "b"); d.W.Agenda.Take("one", new List<CalEvent> { At(d, 5, 30) }); d.Run(3); d.Answer("OK"); d.Run(34 * 60 - 10); Check.True(d.W.Held == null, "not before it or during it"); d.Run(120); Check.Is("a", d.Task, "afterwards"); }
+        using (var d = Quiet()) { d.Plan(Today, "a"); d.W.Agenda.Take("one", new List<CalEvent> { At(d, -60, 600, "all afternoon"), At(d, -5, 60, "not really busy", null, true) }); d.Run(5); Check.Is("a", d.Task, "a whole working day, or something that takes no time, is no meeting"); }
     }
     [Covers("REQ-091")] public static void only_links_into_claude_are_kept()
     { using (var d = Quiet()) { d.Plan(Today, "a!", "b"); d.Run(10); Check.True(d.W.Tasks(d.Now)[0].InMenu.All(a => a.Link == null) && d.W.Tasks(d.Now)[1].InMenu[0].Link == "claude://code/new?q=x", "a web address is dropped"); } }

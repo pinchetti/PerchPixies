@@ -145,7 +145,8 @@ A small original creature that lives on the Windows taskbar. It holds your last 
 | REQ-062 | 1 | When the user hovers over the pet after either event, it shall show the project's folder name and no conversation content. |
 | REQ-063 | 1 | If the pet is not running, then Claude Code shall carry on without an error and with no more than 1 second of delay. |
 | REQ-064 | 1 | Where the character charges the screen to get attention (Taurus), it shall run back until it is about 10% smaller, paw the ground, charge, and crack the screen where it hits: a small circle with cracks running out of it, and a shake of under half a second. The crack shall clear by itself within 4 seconds and let every click through. The shake shall not move any real window: a picture of the screen, kept in memory only, moves in front of it. The menu shall offer to turn the shake off, and neither shall appear while Windows animations are off. (25 Dec 2026.) |
-| REQ-065 | 1 | While a Claude Code or Hermes session on this PC is working, a character with a seat for it (Taurus: his throne) shall sit and wait there until it finishes, needs an answer, or has been silent for 30 minutes. Hermes reports through its own hooks, see `hermes-hooks.yaml`. (25 Dec 2026.) |
+| REQ-064.1 | 1 | Where the character has a showpiece (Taurus: the charge), it shall also play it of its own accord once or twice an hour, and in place of about one in three "all done" reactions to a finished session, but not within ten minutes of the last one for a finished session, and never during a focus session. (25 Dec 2026.) |
+| REQ-065 | 1 | While a Claude Code or Hermes session on this PC is working, a character with a seat for it (Taurus: his throne) shall sit down to wait for half a minute when it starts and again every 3 to 5 minutes, and go about its own business in between. It shall stop waiting when the session finishes, needs an answer, or has been silent for 30 minutes. Hermes reports through its own hooks, see `hermes-hooks.yaml`. (25 Dec 2026. Changed the same day: he sat there all day.) |
 
 ### Tasks for today
 
@@ -158,6 +159,22 @@ Added 25 Dec 2026. The tasks come from a file a planner writes each morning (`do
 | REQ-092 | 1 | A suggested task shall offer "Later", "Not today" and "Done". "Done" ticks it off in the planner too, and a task ticked there shall not be suggested. The answers shall outlast a restart. |
 | REQ-093 | 1 | While the user is focusing or away, the pet shall not suggest a task. If a suggestion is not answered for 10 minutes, then the pet shall put it away and bring it back later. |
 | REQ-094 | 1 | The right-click menu shall list today's open tasks, each with its start button, "Done" and "Not today". |
+| REQ-095 | 1 | When the user picks "Add something" under "Today's list", the pet shall open a bubble that puts each line typed on today's list and stays open for the next. A typed task shall be suggested like any other, and not within 45 minutes of the first one being typed. |
+| REQ-096 | 1 | A typed task that is not done shall move on to the next day, until it is done or taken off the list. |
+| REQ-097 | 1 | When the time for suggesting tasks is over (8 pm, or as set) and there was anything on today's list, the pet shall hold out a recap: how many were done, which ones, what moves on, and the first event of tomorrow. Once a day, and also from the menu. |
+
+### Calendar
+
+Added 25 Dec 2026. Google, Outlook, Apple, Todoist and TickTick all give out the same kind of private, read-only link, so there is nothing to sign in to.
+
+| ID | Step | Requirement |
+|---|---|---|
+| REQ-100 | 1 | Where a calendar is connected, the pet shall hold out a note 10 minutes (or as set) before each event with a time, saying how many minutes are left, until it is answered or the event is 3 minutes old. Repeats, time zones, and moved, cancelled and declined events shall be respected. |
+| REQ-101 | 1 | An event's note shall go before every other reminder, also during focus; what was held out makes way and comes back. |
+| REQ-102 | 1 | The right-click menu shall list what is still to come today, and let the user connect a calendar by pasting its private link, with the steps for each service, and disconnect it. The link shall be stored encrypted for this Windows user, never logged or shown again, and taken out of the copied items. |
+| REQ-103 | 1 | From that moment until an event of at most 4 hours ends, the pet shall not suggest a task or give the recap. |
+| REQ-104 | 1 | Where an event has a Zoom, Meet, Teams, Webex or Whereby link, the note shall offer "Join". No other link in a calendar shall ever be offered or opened. |
+| REQ-105 | 1 | If a calendar cannot be reached, then the last known events shall stay. If its link is refused three times in a row, then the pet shall say so once. |
 
 ### Focus and care
 
@@ -174,6 +191,7 @@ Added 25 Dec 2026. The tasks come from a file a planner writes each morning (`do
 | REQ-077 | 1 | When the user picks "I had a drink" from the right-click menu, the pet shall play only the drinking animation, with no droopy wait, and restart the water count. |
 | REQ-078 | 1 | When the user picks "I had a stretch" from the right-click menu, the pet shall play the stretch animation and restart the stretch count. |
 | REQ-079 | 1 | While the PC is locked or unused for more than 5 minutes, the system shall pause the stretch and water counts. |
+| REQ-079.1 | 1 | If the pet restarts within 4 hours, then the stretch and water counts shall carry on where they were, to within 5 minutes. |
 | REQ-080 | 1 | While it is between 10 pm and 6 am, the pet shall yawn now and then and curl up when left alone. |
 | REQ-081 | 1 | The right-click menu shall let the user turn each reminder off separately, and quit the pet. |
 | REQ-082 | 1 | The right-click menu shall let the user change the focus, stretch and water times, starting at 20, 60 and 90 minutes. |
@@ -195,7 +213,7 @@ Added 25 Dec 2026. The tasks come from a file a planner writes each morning (`do
 | NFR-001 | The clipboard list opens within 150 ms. |
 | NFR-002 | The pet uses under 2% of the processor on average while idle, measured over 10 minutes. |
 | NFR-003 | The pet uses under 250 MB of memory. |
-| NFR-004 | Step 1 makes no internet connections. |
+| NFR-004 | Step 1 makes no internet connections, except to read the calendars the user has connected (REQ-102), every five minutes and only at the links they pasted. (Changed 25 Dec 2026.) |
 | NFR-005 | The pet, list and bubble are sharp and correctly placed at 100%, 150% and 200% display scaling. |
 | NFR-006 | Everything on the right-click menu and in the list can be used from the keyboard. |
 

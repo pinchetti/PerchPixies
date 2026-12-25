@@ -5,6 +5,8 @@
 - **Day plan**: the tasks a planner picked for today, and when the pet brings up the next one. A **task** comes from the planner; a **thought** is typed by the user.
 - **Handed**: a character whose two sides differ. He turns his head and feet instead of being mirrored.
 - **Card**: a thought or a task in the form the pet holds it out: its words and its **choices**, each with what it does. The bubble and the menu show cards and never ask what kind they are.
+- **Agenda**: what the connected calendars say is coming up. An **event** always goes before other reminders.
+- **Today's list**: tasks typed in by hand together with those from the planner's file. **Recap**: how that list went, at the end of the day.
 - **Held**: the one card the pet is holding out until it gets an answer.
 - **Touch**: reads the mouse on the pet. What the user did is a **Gesture**: click, fountain, lift, drop or stroke.
 - **Brain**: decides what the pet does, where he faces and where he looks. Knows movement names, never pictures.

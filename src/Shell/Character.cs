@@ -92,7 +92,7 @@ namespace PerchPixies.Shell
         public List<Part> Parts = new List<Part>(); public Dictionary<string, Clip> Clips = new Dictionary<string, Clip>(); public Dictionary<string, List<Part>> Poses = new Dictionary<string, List<Part>>();
         public int[] Palette; public byte[] Nearest; // 32x32x32 colours to palette places
         readonly Dictionary<string, Tex> pictures = new Dictionary<string, Tex>();
-        public Skin Skin = new Skin(); public Part Fountain; public double[] Mouth, HandNear, HandFar; public double Crown, Tip = 150, Grow = 1; public string[] Idles; public string DrawnBy; /* the drawing code, or null when made of pictures */ public double[] Ease = Joints.Ease();
+        public Skin Skin = new Skin(); public Part Fountain; public double[] Mouth, HandNear, HandFar; public double Crown, Tip = 150, Grow = 1; public string[] Idles; public string Stunt; public double Restless = 1; public string DrawnBy; /* the drawing code, or null when made of pictures */ public double[] Ease = Joints.Ease();
 
         public Character(string folder)
         {
@@ -101,7 +101,7 @@ namespace PerchPixies.Shell
             Name = (string)j["name"]; Unit = D(j["unit"]); var c = (object[])j["canvas"]; CanvasW = (int)D(c[0]); CanvasH = (int)D(c[1]);
             var g = (object[])j["ground"]; GroundX = (int)D(g[0]); GroundY = (int)D(g[1]); Height = (int)D(j["height"]); Outline = Hex((string)j["outline"]);
             Skin.Lid = Hex((string)j["lid"]); Skin.LidPainted = Hex((string)j["lidPainted"]); Skin.Line = Outline;
-            object own; if (j.TryGetValue("tip", out own)) Tip = D(own); if (j.TryGetValue("grow", out own)) Grow = D(own); if (j.TryGetValue("ease", out own)) foreach (var kv in (Dictionary<string, object>)own) Ease[Joints.Named[kv.Key]] = D(kv.Value); if (j.TryGetValue("idles", out own)) Idles = ((object[])own).Cast<string>().ToArray();
+            object own; if (j.TryGetValue("tip", out own)) Tip = D(own); if (j.TryGetValue("stunt", out own)) Stunt = (string)own; if (j.TryGetValue("restless", out own)) Restless = D(own); if (j.TryGetValue("grow", out own)) Grow = D(own); if (j.TryGetValue("ease", out own)) foreach (var kv in (Dictionary<string, object>)own) Ease[Joints.Named[kv.Key]] = D(kv.Value); if (j.TryGetValue("idles", out own)) Idles = ((object[])own).Cast<string>().ToArray();
             Parts = ReadParts((object[])j["parts"]);
             foreach (var kv in (Dictionary<string, object>)j["clips"]) Clips[kv.Key] = ReadClip(kv.Key, (Dictionary<string, object>)kv.Value);
             object poses; if (j.TryGetValue("poses", out poses)) foreach (var kv in (Dictionary<string, object>)poses) Poses[kv.Key] = ReadParts((object[])kv.Value);

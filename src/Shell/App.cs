@@ -49,7 +49,7 @@ namespace PerchPixies.Shell
     {
         readonly string data, cast; readonly List<string> failed; int misses; readonly Settings set; readonly Pouch pouch; readonly Waiting waiting; readonly ClipRing ring = new ClipRing(5);
         readonly Character who; readonly Painter painter; readonly Brain brain; readonly Place place; readonly Presence presence; readonly Moment moment; readonly Touch touch; readonly BrainIn sense = new BrainIn(); readonly Random rnd = new Random();
-        readonly Layered pet = new Layered(); readonly Glass glass = new Glass(); string struckIn; double struckAt; readonly ListWindow list = new ListWindow(); readonly SayBubble say = new SayBubble(), note = new SayBubble(); readonly ThoughtBubble typing = new ThoughtBubble(); readonly TaskbarIcon icon; readonly Listener ears; readonly Hooks hooks; readonly ClipWatcher clips; readonly PetMenu menu;
+        readonly Layered pet = new Layered(); readonly Glass glass = new Glass(); string struckIn; double struckAt; readonly ListWindow list = new ListWindow(); readonly SayBubble say = new SayBubble(), note = new SayBubble(); readonly ThoughtBubble typing = new ThoughtBubble(); readonly TaskbarIcon icon; readonly Listener ears; readonly Hooks hooks; readonly ClipWatcher clips; readonly PetMenu menu; readonly Calendars calendars; ConnectWindow connecting;
         readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 15 }; readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
 
         double last, slow, drawn = -9; bool locked, stopped, listByPet; Card shown; ClipItem cardFor;
@@ -60,7 +60,7 @@ namespace PerchPixies.Shell
             set = Settings.Load(Path.Combine(data, "settings.json")); pouch = new Pouch(Path.Combine(data, "pouch.json")); waiting = new Waiting(set, pouch, new DayPlan(set, Path.Combine(data, "tasks-today.json")));
             this.data = data; failed = failedBefore.ToList(); string home = Path.GetDirectoryName(Application.ExecutablePath), came, wanted = failed.Count > 0 ? failed[failed.Count - 1] : set.Character; cast = Path.Combine(home, "characters"); if (!Directory.Exists(cast)) cast = Path.Combine(home, "..", "characters");
             who = Casting.Pick(cast, set.Character, failed, e => Program.Note(data, e), out came); if (who == null) throw new NobodyException(); if (came != set.Character) { set.Character = came; if (!set.IsNew()) set.Save(); } // so the next start goes straight to someone who works
-            painter = new Painter(who); brain = new Brain(rnd) { Length = painter.LengthOf }; if (who.Idles != null) brain.Idles = who.Idles; place = new Place(brain); touch = new Touch(brain, place); moment = new Moment(brain, rnd);
+            painter = new Painter(who); brain = new Brain(rnd) { Length = painter.LengthOf }; if (who.Idles != null) brain.Idles = who.Idles; brain.Stunt = who.Stunt; brain.Restless = who.Restless; place = new Place(brain); touch = new Touch(brain, place); moment = new Moment(brain, rnd);
             presence = new Presence(brain, who.Clips.ContainsKey("appear"), who.Clips.ContainsKey("disappear"), Native.AnimationsOn); presence.Gone += Gone; presence.Greeted += s => Speak(s, 7);
             brain.DrinkFinished += waiting.HadDrink;
             icon = new TaskbarIcon(who.Name, Face()); icon.Clicked += IconClicked; icon.Quit += Quit; icon.Show();
@@ -69,7 +69,8 @@ namespace PerchPixies.Shell
             hooks.Open += (x, y) => OpenList(x, y, true); hooks.Wheel += list.Wheel; hooks.Key += list.Key; hooks.Press += list.Press;
             list.Load += Load; list.Closed_ += () => { hooks.SetListOpen(false); listByPet = false; };
             clips = new ClipWatcher(); clips.Copied += i => ears.Do(() => ring.Add(i));
-            menu = new PetMenu(this); typing.Keep += Keep;
+            menu = new PetMenu(this); typing.Keep += Keep; typing.List += t => { waiting.AddTask(t, DateTime.Now); brain.Show("tuck"); };
+            calendars = new Calendars(Path.Combine(data, "calendars.json"), waiting.Agenda, ears.Do); calendars.Lost += n => Speak("I can't read your calendar " + ClipItem.OneLine(n, 40) + " any more. Its link may have changed: disconnect it in my menu and connect it again.", 15);
             pet.MouseDown += PetDown; pet.MouseMove += PetMove; pet.MouseUp += PetUp;
             SystemEvents.SessionSwitch += Switched; onFront = Front; frontHook = Native.SetWinEventHook(3, 3, IntPtr.Zero, onFront, 0, 0, 0);
             Measure(); brain.X = set.X > 0 ? set.X : place.Usual;
@@ -91,18 +92,19 @@ namespace PerchPixies.Shell
             NextWaiting(); brain.Tick(dt, sense); if (stopped) return; Say_(now); try { Paint_(now, dt); misses = 0; } catch (Exception e) { Program.Note(data, e); if (++misses >= 3) { SendAnother(); return; } } if (!pet.Visible) pet.Show();
         }
 
+        double unsaved; // the counts towards a stretch and a drink go into the settings, so a restart does not lose them (REQ-079.1)
         void Slowly(double seconds)
         {
             Measure(); if (!pet.Visible || !touch.Carrying) pet.StayOnTop(); glass.StayOnTop();
             presence.Screen(IsFullScreen()); set.Beat();
             double idle = Native.IdleSeconds(); sense.Hour = DateTime.Now.Hour; sense.Animations = Native.AnimationsOn(); sense.NightOn = set.NightOn; sense.AgentsBusy = who.Clips.ContainsKey("waiting") && waiting.AgentsBusy(DateTime.Now);
-            waiting.Beat(seconds, idle, locked, DateTime.Now); sense.Focusing = waiting.Focusing; if (!waiting.Thirsty && brain.Thirsty && !brain.Fountain) brain.ForgetWater();
+            calendars.Beat(DateTime.Now, set.CalendarOn); waiting.Beat(seconds, idle, locked, DateTime.Now); sense.Focusing = waiting.Focusing; if ((unsaved += seconds) >= 300) { unsaved = 0; set.Save(); } if (!waiting.Thirsty && brain.Thirsty && !brain.Fountain) brain.ForgetWater();
         }
 
         /// <summary>Acts out what is waiting, one at a time (REQ-006.3, REQ-071).</summary>
         void NextWaiting()
         {
-            var n = waiting.Next(!brain.Passing && !brain.Busy && !typing.Visible && !list.IsOpen, DateTime.Now); if (waiting.Held != null && n != Nudge.None) ShowNote(); else brain.Perform(n); if (n == Nudge.FocusDone) Speak("Focus done!", 4);
+            bool able = !brain.Passing && !typing.Visible && !list.IsOpen; var n = waiting.Next(able && !brain.Busy, DateTime.Now, able); if (waiting.Held != null && n != Nudge.None) ShowNote(); else brain.Perform(n); if (n == Nudge.FocusDone) Speak("Focus done!", 4);
         }
 
         void Sense(Native.POINT c, double now)
@@ -114,7 +116,7 @@ namespace PerchPixies.Shell
 
         void Say_(double now)
         {
-            var tip = Tip(); say.Tick(); say.MoveTip(tip); note.MoveTip(tip); if (note.Up && (typing.Visible || shown != waiting.Held)) note.Away(); if (!note.Up && waiting.Held != null && !typing.Visible && !brain.Passing) ShowNote();
+            var tip = Tip(); say.Tick(); say.MoveTip(tip); note.MoveTip(tip); if (note.Up && (typing.Visible || shown != waiting.Held)) note.Away(); if (!note.Up && waiting.Held != null && !typing.Visible && !brain.Passing || note.Up && waiting.Held != null && waiting.Held.Says(DateTime.Now) != noteSays) ShowNote();
         }
         static Point At(Spot s) { return new Point((int)s.X, (int)s.Y); }
         Point Tip() { return At(place.Ahead(4, who.Tip)); }
@@ -196,17 +198,28 @@ namespace PerchPixies.Shell
         void IconClicked() { if (presence.Call()) Step(); else { brain.Clicked(); OpenMenu(true); } }
 
         public void NewThought() { say.Away(); note.Away(); typing.Open(Tip()); }
+        public void NewTask() { say.Away(); note.Away(); typing.Open(Tip(), true); }
+        public void Recap() { var c = waiting.Recap(DateTime.Now); say.Say(c.Says(DateTime.Now), c.Small(DateTime.Now), new[] { "Thanks" }, Tip(), 30, i => { }); }
+        public Calendars Calendars { get { return calendars; } }
+        public void ConnectCalendar()
+        {
+            if (connecting != null && !connecting.IsDisposed) { connecting.Activate(); return; } var t = Tip(); connecting = new ConnectWindow(who.Name, t);
+            // the link was copied to get it here, so it is in his list of copied items: out of there again
+            connecting.Try += (link, then) => calendars.Connect(link, (e, text) => { if (e != null) { ring.Forget(i => i.Text != null && Calendars.Clean(i.Text) == Calendars.Clean(link)); brain.AllDone(); if (!set.CalendarOn) { set.CalendarOn = true; set.Save(); } } then(e != null, text); });
+            connecting.Show();
+        }
         public void OpenMenu(bool keyboard) { say.Away(); menu.Open(Tip(), keyboard, ears.Handle); }
         void Keep(string text, DateTime? due, int repeat)
         { pouch.Add(text, DateTime.Now, due, repeat); brain.Show("tuck"); Speak(due == null ? "Tucked away." : "Got it: " + TimeParser.Say(due.Value, repeat, DateTime.Now), 3); }
         void Speak(string s, double seconds) { if (!presence.Hidden) say.Say(s, null, null, Tip(), seconds, null); }
 
         /// <summary>The card in his hand, with the answers there are to it.</summary>
-        void ShowNote() { var c = shown = waiting.Held; if (c == null) return; say.Away(); note.Say(c.Text, c.Small(DateTime.Now), c.InHand.Select(a => a.Say).ToArray(), Tip(), 0, i => Answer(c, c.InHand[i])); }
+        string noteSays;
+        void ShowNote() { var c = shown = waiting.Held; if (c == null) return; say.Away(); note.Say(noteSays = c.Says(DateTime.Now), c.Small(DateTime.Now), c.InHand.Select(a => a.Say).ToArray(), Tip(), 0, i => Answer(c, c.InHand[i])); }
         /// <summary>The same from the bubble and from the menu.</summary>
         public void Answer(Card c, Choice a)
         {
-            if (a.Link != null) { try { System.Diagnostics.Process.Start(a.Link); } catch (Exception e) { Program.Note(data, e); Speak("I couldn't open Claude. Is the app installed?", 6); return; } Speak("It's ready in Claude. Press Enter there to begin.", 6); }
+            if (a.Link != null) { try { System.Diagnostics.Process.Start(a.Link); } catch (Exception e) { Program.Note(data, e); Speak(a.Stuck, 6); return; } Speak(a.Opened, 6); }
             waiting.Answer(c, a, DateTime.Now); if (a.Finishes) brain.AllDone(); else brain.Show("tuck");
         }
 
@@ -222,7 +235,7 @@ namespace PerchPixies.Shell
         void Heard(string line)
         {
             if (line == "quit") { Quit(); return; } if (line.StartsWith("who ")) { Become(line.Substring(4)); return; } if (line == "show") { if (!presence.Return()) brain.Clicked(); return; }
-            if (waiting.Heard(line, DateTime.Now) && !presence.Hidden && !brain.Leaving) brain.AllDone();
+            if (waiting.Heard(line, DateTime.Now) && !presence.Hidden && !brain.Leaving) brain.AgentFinished(waiting.Focusing);
         }
         sealed class Listener : Form
         {
@@ -265,7 +278,7 @@ namespace PerchPixies.Shell
         void Stop() { if (stopped) return; stopped = true; set.X = brain.X; set.Save(); timer.Stop(); glass.Clear(); pet.Hide(); ExitThread(); }
         protected override void Dispose(bool d)
         {
-            if (d) { glass.Dispose(); hooks.Dispose(); clips.Dispose(); SystemEvents.SessionSwitch -= Switched; Native.UnhookWinEvent(frontHook); foreach (Form f in new Form[] { pet, list, say, note, typing, icon, ears }) f.Dispose(); }
+            if (d) { glass.Dispose(); hooks.Dispose(); clips.Dispose(); SystemEvents.SessionSwitch -= Switched; Native.UnhookWinEvent(frontHook); if (connecting != null) connecting.Dispose(); foreach (Form f in new Form[] { pet, list, say, note, typing, icon, ears }) f.Dispose(); }
             base.Dispose(d);
         }
     }

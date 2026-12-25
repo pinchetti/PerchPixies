@@ -62,6 +62,7 @@ namespace PerchPixies.Core
         }
         public ClipItem Load(int index) { var i = items[index]; items.RemoveAt(index); items.Insert(0, i); return i; }
         public void Clear() { items.Clear(); }
+        public void Forget(Predicate<ClipItem> which) { items.RemoveAll(which); }
     }
 
     public static class ClipRules

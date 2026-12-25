@@ -18,9 +18,13 @@ namespace PerchPixies.Core
         enum Water { None, Droopy, Sprayed, Shake, Turn, Drink, Happy, Leave }
         const double DroopSeconds = 300, Linger = 2, SleepAfter = 90;
         public string[] Idles = { "idle_look", "idle_sway", "idle_scratch", "idle_hop", "idle_sit", "idle_pushups" };
+        /// <summary>His showpiece, or null: done of his own accord once or twice an hour, and now and then when an agent finishes (REQ-064.1).</summary>
+        public string Stunt;
+        /// <summary>How often he goes for a walk: 2 is twice as often as 1.</summary>
+        public double Restless = 1;
 
         readonly Random rnd; readonly Queue<string> shows = new Queue<string>();
-        Water water; double waterT, showT, near = 99, alone, restT, idleT = 3, glanceIn, glanceT, windowT, windowQuiet, yawnIn, fall, walkTo; string show, idle, lastIdle; bool walking, falling;
+        Water water; double waterT, showT, near = 99, alone, restT, idleT = 3, glanceIn, glanceT, windowT, windowQuiet, yawnIn, fall, walkTo, seatIn, stuntIn; string show, idle, lastIdle; bool walking, falling;
 
         public double X, Height, ManeLift, HoverLift; public int Facing = 1; // Facing: 1 to the right
         public string Clip { get; private set; }
@@ -36,7 +40,7 @@ namespace PerchPixies.Core
         public Func<string, double> Length = DefaultLength;
         public event Action DrinkFinished = delegate { };
 
-        public Brain(Random r) { rnd = r; Clip = "rest"; FountainSide = 1; restT = Between(8, 25); glanceIn = Between(5, 20); yawnIn = Between(20, 60); }
+        public Brain(Random r) { rnd = r; Clip = "rest"; FountainSide = 1; restT = Between(8, 25); glanceIn = Between(5, 20); yawnIn = Between(20, 60); stuntIn = Between(600, 1200); }
         double Between(double a, double b) { return a + rnd.NextDouble() * (b - a); }
         public static bool IsNight(int hour) { return hour >= 22 || hour < 6; }
         static double DefaultLength(string c)
@@ -74,6 +78,9 @@ namespace PerchPixies.Core
         }
         /// <summary>Whether something is being acted out, so the next waiting reminder should hold on.</summary>
         public bool Busy { get { return Passing || show != null || shows.Count > 0 || Fountain || water == Water.Happy; } }
+        /// <summary>An agent has finished its turn. Usually a short cheer, sometimes the showpiece, though never twice within ten minutes or during a focus session.</summary>
+        public void AgentFinished(bool focusing) { if (Stunt != null && !focusing && !Still && sinceStunt > 600 && rnd.Next(3) == 0) shows.Enqueue(Stunt); else AllDone(); }
+        double sinceStunt = 601;
         public void AllDone() { shows.Enqueue("all_done"); }
         public void Show(string clip) { shows.Enqueue(clip); }
         public void Clicked() { if (Passing) return; show = "clicked"; showT = 0; }
@@ -86,7 +93,7 @@ namespace PerchPixies.Core
             bool close = i.CursorDistance <= i.NearPixels;
             near = close ? 0 : near + dt; alone = close || i.Dragging ? 0 : alone + dt;
             HoverLift = i.Hover ? Math.Min(1, HoverLift + dt * 8) : Math.Max(0, HoverLift - dt * 4);
-            windowQuiet -= dt; windowT -= dt; waterT += dt;
+            windowQuiet -= dt; windowT -= dt; waterT += dt; stuntIn -= dt; sinceStunt += dt; if (Stunt != null && Clip == Stunt) { sinceStunt = 0; if (stuntIn < 1500) stuntIn = Between(1500, 3000); }
             if (close && !i.Dragging && !Fountain && Clip != "walk") Face(i.CursorX);
             Glance(dt, i, close);
             AdvanceWater();
@@ -173,7 +180,7 @@ namespace PerchPixies.Core
             if (close) return Stop("attention");
             if (water == Water.Droopy) return Stop("droopy");
             if (i.Focusing) return Stop("work");
-            if (i.AgentsBusy) return Stop(glanceT > 0 || windowT > 0 ? "curious" : "waiting");
+            if (idle == "waiting" && i.AgentsBusy && (glanceT > 0 || windowT > 0)) { idleT -= dt; return "curious"; } // without getting up
             if (i.NightOn && IsNight(i.Hour))
             {
                 yawnIn -= dt; if (yawnIn <= 0 && alone < SleepAfter) { yawnIn = Between(25, 60); show = "yawn"; showT = 0; return Stop("yawn"); }
@@ -189,11 +196,14 @@ namespace PerchPixies.Core
             if (walking)
             {
                 double step = i.WalkSpeed * dt, left = walkTo - X;
-                if (Math.Abs(left) <= step) { X = walkTo; walking = false; restT = Between(20, 60); idleT = Between(3, 7); return "rest"; }
+                if (Math.Abs(left) <= step) { X = walkTo; walking = false; restT = Between(20, 60) / Restless; idleT = Between(3, 7); return "rest"; }
                 Facing = Math.Sign(left); X += Facing * step; return "walk";
             }
-            restT -= dt; idleT -= dt;
+            restT -= dt; idleT -= dt; seatIn = i.AgentsBusy ? seatIn - dt : 0; if (idle == "waiting" && !i.AgentsBusy) idleT = 0;
             if (idle != null) { if (idleT > 0) return idle; idle = null; idleT = Between(4, 11); return "rest"; }
+            // an agent is at work: he sits down to wait for it, gets bored, goes about his own business, and looks in again later (REQ-065)
+            if (i.AgentsBusy && seatIn <= 0) { idle = lastIdle = "waiting"; idleT = Length(idle); seatIn = idleT + Between(150, 300); return idle; }
+            if (Stunt != null && stuntIn <= 0 && i.Animations) { show = Stunt; showT = 0; return Stop(show); }
             if (restT <= 0 && i.Animations)
             {
                 double go = Between(90, 380) * i.WalkSpeed / 40 * (rnd.Next(2) == 0 ? -1 : 1);

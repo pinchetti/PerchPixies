@@ -26,10 +26,19 @@ namespace PerchPixies.Shell
         static string Safe(string s) { return ClipItem.OneLine(s, 48).Replace("&", "&&"); }
 
         /// <summary>Everything of one kind that he could hold out, each with its answers.</summary>
-        ToolStripMenuItem Cards(string text, string none, List<Card> cards)
+        ToolStripMenuItem Cards(string text, string none, List<Card> cards, params ToolStripItem[] also)
         {
-            if (cards.Count == 0) return Group(text, new ToolStripMenuItem(none) { Enabled = false });
-            return Group(text + " (" + cards.Count + ")", cards.Select(c => (ToolStripItem)Group(Safe(c.Name) + (c.When == "" ? "" : "   " + c.When), c.InMenu.Select(x => (ToolStripItem)Item(Safe(x.Say), () => a.Answer(c, x))).ToArray())).ToArray());
+            var rows = cards.Count == 0 ? new[] { (ToolStripItem)new ToolStripMenuItem(none) { Enabled = false } } : cards.Select(c => (ToolStripItem)Group(Safe(c.Name) + (c.When == "" ? "" : "   " + c.When), c.InMenu.Select(x => (ToolStripItem)Item(Safe(x.Say), () => a.Answer(c, x))).ToArray())).ToArray();
+            return Group(text + (cards.Count == 0 ? "" : " (" + cards.Count + ")"), rows.Concat(also).ToArray());
+        }
+
+        /// <summary>What the calendars say is still to come today, and which calendars those are (REQ-102).</summary>
+        ToolStripMenuItem Coming(Settings s, Func<Action, Action> keep)
+        {
+            var all = a.Calendars.All; var rows = new List<ToolStripItem>(); if (all.Count == 0) return Group("Calen&dar", Item("&Connect a calendar…", a.ConnectCalendar));
+            if (s.CalendarOn) { var on = a.Waiting.Agenda.On(DateTime.Now, DateTime.Now); foreach (var e in on) { var c = a.Waiting.Agenda.Card(e); string t = c.When + "   " + Safe(c.Name); rows.Add(e.Link == null ? new ToolStripMenuItem(t) { Enabled = false } : (ToolStripItem)Group(t, Item("Join", () => a.Answer(c, c.InMenu[0])))); } if (on.Count == 0) rows.Add(new ToolStripMenuItem("Nothing more today") { Enabled = false }); rows.Add(new ToolStripSeparator()); }
+            rows.Add(Item("Tell me before something starts", keep(() => s.CalendarOn = !s.CalendarOn), s.CalendarOn)); rows.Add(Times("How long before", s.CalendarMinutes, new[] { 2, 5, 10, 15, 30 }, n => s.CalendarMinutes = n)); rows.Add(new ToolStripSeparator());
+            foreach (var one in all) { var e = one; rows.Add(Group(Safe(e.Name) + (e.Lost ? "   (stopped working)" : ""), Item("Disconnect", () => a.Calendars.Disconnect(e)))); } rows.Add(Item("&Connect another…", a.ConnectCalendar)); return Group("Calen&dar", rows.ToArray());
         }
 
         void Build()
@@ -38,9 +47,9 @@ namespace PerchPixies.Shell
             m.Items.Add(a.Waiting.Focusing ? Item("Stop &focusing (" + Math.Ceiling(a.Waiting.FocusLeft / 60) + " min left)", a.Waiting.StopFocus) : Item("&Focus for " + s.FocusMinutes + " minutes", a.Waiting.StartFocus));
             m.Items.Add(Item("I had a &drink", a.HadDrink)); m.Items.Add(Item("I had a &stretch", a.HadStretch)); m.Items.Add(new ToolStripSeparator());
             m.Items.Add(Item("&New thought…", a.NewThought));
-            m.Items.Add(Cards("&Look in the pouch", "Nothing in here yet", a.Waiting.Thoughts(DateTime.Now))); if (s.TasksFile != "") m.Items.Add(Cards("&Tasks for today", "Nothing left for today", a.Waiting.Tasks(DateTime.Now)));
+            m.Items.Add(Cards("&Look in the pouch", "Nothing in here yet", a.Waiting.Thoughts(DateTime.Now))); m.Items.Add(Cards("&Today's list", "Nothing left for today", a.Waiting.Tasks(DateTime.Now), new ToolStripSeparator(), Item("&Add something…", a.NewTask), Item("&How did today go?", a.Recap))); m.Items.Add(Coming(s, keep));
             m.Items.Add(new ToolStripSeparator()); m.Items.Add(Item("&Copied items   Ctrl+Alt+V", a.ListFromMenu)); m.Items.Add(Item("For&get copied items", a.Forget)); m.Items.Add(new ToolStripSeparator());
-            var tasks = s.TasksFile == "" ? new ToolStripItem[0] : new ToolStripItem[] { Item("Tasks for today", keep(() => s.TasksOn = !s.TasksOn), s.TasksOn), Group("Suggest tasks until (" + Hour(s.TasksUntil) + ")", new[] { 15, 17, 20, 22 }.Union(new[] { s.TasksUntil }).OrderBy(x => x).Select(n => (ToolStripItem)Item(Hour(n), keep(() => s.TasksUntil = n), n == s.TasksUntil)).ToArray()) };
+            var tasks = new ToolStripItem[] { Item("Suggest what's on today's list", keep(() => s.TasksOn = !s.TasksOn), s.TasksOn), Group("Suggest tasks until (" + Hour(s.TasksUntil) + ")", new[] { 15, 17, 20, 22 }.Union(new[] { s.TasksUntil }).OrderBy(x => x).Select(n => (ToolStripItem)Item(Hour(n), keep(() => s.TasksUntil = n), n == s.TasksUntil)).ToArray()), Item("Recap after that", keep(() => s.RecapOn = !s.RecapOn), s.RecapOn) };
             m.Items.Add(Group("&Reminders", tasks.Concat(new ToolStripItem[] { Item("Stretch", keep(() => s.StretchOn = !s.StretchOn), s.StretchOn), Item("Water", keep(() => s.WaterOn = !s.WaterOn), s.WaterOn), Item("Focus is done", keep(() => s.FocusOn = !s.FocusOn), s.FocusOn), Item("Claude Code", keep(() => s.ClaudeOn = !s.ClaudeOn), s.ClaudeOn), Item("Late-night yawns", keep(() => s.NightOn = !s.NightOn), s.NightOn), new ToolStripSeparator(),
                 Times("Focus for", s.FocusMinutes, new[] { 10, 15, 20, 25, 30, 45, 60 }, n => s.FocusMinutes = n), Times("Stretch every", s.StretchMinutes, new[] { 30, 45, 60, 90, 120 }, n => s.StretchMinutes = n), Times("Water every", s.WaterMinutes, new[] { 30, 45, 60, 90, 120 }, n => s.WaterMinutes = n) }).ToArray()));
             m.Items.Add(Group("&Who", a.Everyone().Select(n => (ToolStripItem)Item(char.ToUpper(n[0]) + n.Substring(1), () => a.Become(n), n == s.Character)).ToArray()));

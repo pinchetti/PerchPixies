@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -21,7 +22,7 @@ static class WindowsTests
     [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateDesktop(string n, IntPtr a, IntPtr b, uint f, uint access, IntPtr sa);
     [DllImport("user32", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr h);
     /// None of these needs another one, so tests/run.sh runs them side by side. "list" times things and comes after the rest there.
-    static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action> { { "cast", Casting_ }, { "bodies", Bodies_ }, { "sides", Sides }, { "figure", Figure_ }, { "clips", Clips }, { "virgo", () => Drawn_("virgo", "Virgo", 1.22, 4, true) }, { "taurus", () => Drawn_("taurus", "Taurus", 1.22, 11, false) }, { "going-johnny", () => ComingAndGoing("johnny") }, { "going-virgo", () => ComingAndGoing("virgo") }, { "going-taurus", () => ComingAndGoing("taurus") }, { "strike", Strike }, { "list", Speed } };
+    static readonly Dictionary<string, Action> Parts = new Dictionary<string, Action> { { "cast", Casting_ }, { "bodies", Bodies_ }, { "sides", Sides }, { "figure", Figure_ }, { "clips", Clips }, { "virgo", () => Drawn_("virgo", "Virgo", 1.22, 4, true) }, { "taurus", () => Drawn_("taurus", "Taurus", 1.22, 11, false) }, { "going-johnny", () => ComingAndGoing("johnny") }, { "going-virgo", () => ComingAndGoing("virgo") }, { "going-taurus", () => ComingAndGoing("taurus") }, { "strike", Strike }, { "calendars", Calendars_ }, { "list", Speed } };
     static IntPtr desk; static int bad;
     static void Ok(bool ok, string what) { Console.WriteLine((ok ? "ok    " : "FAIL  ") + what); if (!ok) bad++; }
 
@@ -63,7 +64,24 @@ static class WindowsTests
         foreach (int sel in new[] { 0, 2, 3 }) { last = new Bitmap(358, 197); using (var g = Style.Start(last)) { var m = new ListModel(5); m.Select(sel); m.Settle(); ListWindow.Draw(g, items, m, 1, 358, 197); } save("list" + sel); }
         var th = new ThoughtBubble { Now = () => new DateTime(2026, 12, 23, 10, 0, 0) }; th.Open(new Point(600, 500)); var box = th.Controls.OfType<TextBox>().First(); int k = 0;
         foreach (var words in new[] { "", "call the dentist at 3", "call the dentist later" }) { box.Text = words; if (k == 2) typeof(ThoughtBubble).GetMethod("Preview", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(th, new object[] { true }); Application.DoEvents(); last = new Bitmap(th.Width, th.Height); th.DrawToBitmap(last, new Rectangle(0, 0, th.Width, th.Height)); save("type" + k++); }
-        using (var f = new Bitmap("johnny-face.png")) { last = new Bitmap(260, 60); using (var g = Graphics.FromImage(last)) for (int i = 0; i < 4; i++) g.DrawImage(TaskbarIcon.Picture(f, 48, (Symbol)i, 1), 6 + i * 62, 6); } save("icons");
+        if (File.Exists("johnny-face.png")) using (var f = new Bitmap("johnny-face.png")) { last = new Bitmap(260, 60); using (var g = Graphics.FromImage(last)) for (int i = 0; i < 4; i++) g.DrawImage(TaskbarIcon.Picture(f, 48, (Symbol)i, 1), 6 + i * 62, 6); save("icons"); }
+        th.Open(new Point(600, 500), true); foreach (var words in new[] { "", "water the made-up plants" }) { box.Text = words; Application.DoEvents(); last = new Bitmap(th.Width, th.Height); th.DrawToBitmap(last, new Rectangle(0, 0, th.Width, th.Height)); save("listing" + k++); }
+        say.Say("made-up call starts in 10 minutes", "3:00 pm to 3:30 pm", new[] { "Join", "OK" }, new Point(500, 500), 0, i => { }); save("event"); say.Say("You got 2 of 4 done today.", "Done: made-up letter, made-up walk\nOn to tomorrow: water the made-up plants\nStill open: a made-up report with quite a long name to it\nTomorrow starts with made-up call at 9:30 am", new[] { "Thanks" }, new Point(500, 500), 0, i => { }); save("recap");
+        var con = new ConnectWindow("Taurus", new Point(500, 500)); con.Show(); Application.DoEvents(); int q = 0; foreach (var r in con.Controls.OfType<RadioButton>().Reverse().ToList()) { r.Checked = true; Application.DoEvents(); last = new Bitmap(con.Width, con.Height); con.DrawToBitmap(last, new Rectangle(0, 0, con.Width, con.Height)); save("connect" + q++); }
+    }
+
+    /// The calendars somebody connects, with made-up ones in place of the internet.
+    static void Calendars_()
+    {
+        string file = Path.Combine(Path.GetTempPath(), "perch-cal-" + Process.GetCurrentProcess().Id + ".json"), link = "https://calendar.example.com/private-made-up/basic.ics"; var home = new Queue<Action>(); Action wait = () => { for (int i = 0; i < 200; i++) { lock (home) if (home.Count > 0) { home.Dequeue()(); return; } Thread.Sleep(10); } Ok(false, "an answer came"); };
+        var now = DateTime.Now; string cal = "BEGIN:VCALENDAR\nX-WR-CALNAME:Made up\nBEGIN:VEVENT\nUID:1\nSUMMARY:made-up call\nDTSTART:" + now.AddMinutes(5).ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'") + "\nEND:VEVENT\nEND:VCALENDAR"; var asked = new List<string>(); Func<string, string> net = l => { lock (asked) asked.Add(l); return cal; };
+        var set = new Settings(); var agenda = new Agenda(set); Func<Agenda, Calendars> make = a => new Calendars(file, a, x => { lock (home) home.Enqueue(x); }) { Get = l => net(l) }; var c = make(agenda); string said = ""; Calendars.Entry got = null; Action<Calendars.Entry, string> then = (e, t) => { got = e; said = t; };
+        c.Beat(now, true); Ok(asked.Count == 0, "NFR-004 nothing connected, nothing asked"); foreach (var bad in new[] { "", "hello", "http://example.com/a.ics", "file:///c:/a.ics", "https://localhost/a.ics" }) { c.Connect(bad, then); Ok(got == null && asked.Count == 0, "REQ-102 not a link: '" + bad + "'"); }
+        Ok(Calendars.Clean(" webcal://p01-caldav.icloud.com/published/2/x ") == "https://p01-caldav.icloud.com/published/2/x", "REQ-102 Apple's kind of link becomes an encrypted one");
+        c.Connect(link, then); wait(); Ok(got != null && got.Name == "Made up" && said.Contains("1 event "), "REQ-102 connected: " + said); Ok(agenda.Due(now) != null, "REQ-100 and it counts at once"); string kept = File.ReadAllText(file); Ok(!kept.Contains("example.com") && !kept.Contains("private"), "REQ-102 the link cannot be read from the file"); c.Connect(link, then); Ok(got == null && said.Contains("already"), "not twice");
+        var later = new Agenda(set); var d = make(later); string lost = ""; d.Lost += n => lost += n; asked.Clear(); d.Beat(now, false); Ok(asked.Count == 0, "NFR-004 turned off, nothing asked"); d.Beat(now, true); wait(); Ok(asked.Single() == link && later.Due(now) != null, "REQ-102 still connected after a restart"); d.Beat(now.AddSeconds(100), true); Ok(asked.Count == 1, "not all the time");
+        net = l => { throw new WebException("made up"); }; for (int i = 1; i < 6; i++) { d.Beat(now.AddMinutes(6 * i), true); wait(); } Ok(later.Due(now) != null && lost == "", "REQ-105 no internet: the last known events stay, and no fuss"); net = l => "<html>sign in</html>"; for (int i = 6; i < 12; i++) { d.Beat(now.AddMinutes(6 * i), true); wait(); } Ok(lost == "Made up" && d.All[0].Lost, "REQ-105 a link that stopped working is said once"); net = l => cal; d.Beat(now.AddMinutes(90), true); wait(); Ok(!d.All[0].Lost, "and it may come back");
+        d.Disconnect(d.All[0]); Ok(later.Due(now) == null && make(new Agenda(set)).All.Count == 0, "REQ-102 disconnected for good"); File.WriteAllText(file, "[{\"Name\":\"Made up\",\"Secret\":\"AAAA\"}]"); var e2 = make(new Agenda(set)); Ok(e2.All.Count == 1 && e2.All[0].Lost, "REQ-102 on another PC it asks to be connected again"); e2.Beat(now, true); File.Delete(file);
     }
 
     static readonly ClipRing ring = new ClipRing(5);
@@ -189,14 +207,14 @@ static class WindowsTests
     static void Drawn_(string folder, string name, double zoom, int seed, bool tallest)
     {
         var c = new Character("characters\\" + folder); var p = new Painter(c) { Zoom = zoom }; var john = new Character("characters\\johnny");
-        var missing = john.Clips.Keys.Where(n => !n.StartsWith("look_") && !n.StartsWith("idle_") && !c.Clips.ContainsKey(n)).Concat(c.Idles.Where(n => !c.Clips.ContainsKey(n))).ToList(); Ok(missing.Count == 0, "REQ-028 " + name + " can do everything the jobs ask for " + string.Join(" ", missing));
+        var missing = john.Clips.Keys.Where(n => !n.StartsWith("look_") && !n.StartsWith("idle_") && !c.Clips.ContainsKey(n)).Concat(c.Idles.Concat(new[] { c.Stunt ?? "rest" }).Where(n => !c.Clips.ContainsKey(n))).ToList(); Ok(missing.Count == 0, "REQ-028 " + name + " can do everything the jobs ask for " + string.Join(" ", missing));
         var unknown = c.Clips.Values.SelectMany(k => k.Tracks.Keys).Where(k => k != "follow" && !Joints.Named.ContainsKey(k)).Distinct().ToList(); Ok(unknown.Count == 0, "every movement names a real joint " + string.Join(" ", unknown));
         var st = c.Get("stretch"); string said = string.Join(" ", st.Say.Select(s => s.Value)).ToLower(); Ok(said.Contains("neck") && said.Contains("back") && said.Contains("arms"), "REQ-072.1 the stretch covers neck, back and arms");
         // real brain, forty minutes of odd events, thirty steps a second: the hips, head and back may never leap
-        var b = new Brain(new Random(seed)) { Length = p.LengthOf, Idles = c.Idles, X = 700 }; var i = new BrainIn { CursorDistance = 900, Animations = true, FloorLeft = 0, FloorRight = 1500, Hour = 12, WalkSpeed = 34 }; var body = new CodeBody(c, Bodies.Drawing(folder)); var r = new Random(9); double worst = 0; string where = ""; double[] was = null; bool wasLeft = false; string wasClip = ""; int stood = 0;
+        var b = new Brain(new Random(seed)) { Length = p.LengthOf, Idles = c.Idles, Stunt = c.Stunt, Restless = c.Restless, X = 700 }; var i = new BrainIn { CursorDistance = 900, Animations = true, FloorLeft = 0, FloorRight = 1500, Hour = 12, WalkSpeed = 34 }; var body = new CodeBody(c, Bodies.Drawing(folder)); var r = new Random(9); double worst = 0; string where = ""; double[] was = null; bool wasLeft = false; string wasClip = ""; int stood = 0;
         for (int n = 0; n < 40 * 60 * 30; n++)
         {
-            if (n % 211 == 0) { i.CursorDistance = r.Next(4) == 0 ? 40 : 900; i.Focusing = r.Next(6) == 0; i.Hour = r.Next(5) == 0 ? 23 : 12; i.NoteOut = r.Next(8) == 0; } if (n % 397 == 0) { int e = r.Next(6); if (e == 0) b.Perform(Nudge.Stretch); else if (e == 1) b.AllDone(); else if (e == 2) b.Clicked(); else if (e == 3) b.HappyDrink(); else if (e == 4) i.NeedsYou = r.Next(2) == 0; else b.Show("tuck"); }
+            if (n % 211 == 0) { i.CursorDistance = r.Next(4) == 0 ? 40 : 900; i.Focusing = r.Next(6) == 0; i.Hour = r.Next(5) == 0 ? 23 : 12; i.NoteOut = r.Next(8) == 0; } if (n % 397 == 0) { int e = r.Next(6); if (e == 0) b.Perform(Nudge.Stretch); else if (e == 1) b.AllDone(); else if (e == 2) b.Clicked(); else if (e == 3) { if (c.Stunt != null && r.Next(3) == 0) b.Show(c.Stunt); else b.HappyDrink(); } else if (e == 4) i.NeedsYou = r.Next(2) == 0; else b.Show("tuck"); }
             b.Tick(1 / 30.0, i); bool left = b.Facing < 0; var s = (double[])body.Step(c.Get(b.Clip), new Mood { Time = n / 30.0, ClipTime = b.ClipTime, FaceLeft = left, Look = b.Gaze == Gaze.None ? 0 : 1, GazeX = left ? -.4 : .4, GazeY = -.3 }).Clone();
             if (was != null && left == wasLeft) foreach (var q in new[] { new { J = J.hipY, Most = 3.2 }, new { J = J.hipX, Most = 3.2 }, new { J = J.lean, Most = 7.0 }, new { J = J.bend, Most = 8.0 }, new { J = J.headTurn, Most = 9.0 }, new { J = J.headPitch, Most = 9.0 }, new { J = J.moon, Most = .14 }, new { J = J.footNearX, Most = 6.0 } }) { double d = Math.Abs(s[(int)q.J] - was[(int)q.J]) / q.Most; if (d > worst) { worst = d; where = q.J + " going from " + wasClip + " to " + b.Clip; } }
             if (s[(int)J.moon] > .9) stood++; was = s; wasLeft = left; wasClip = b.Clip;

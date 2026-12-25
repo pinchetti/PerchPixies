@@ -23,7 +23,9 @@ The program is not signed and it watches the mouse and the clipboard, so Windows
 | Want to | Do this |
 |---|---|
 | Hand over a thought or a reminder | Click the pet and type, for example `call the dentist at 3`, then Enter |
-| Be told what to do next | Optional: point the pet at a file with today's tasks (`docs/tasks-file.md`). It suggests them one by one, and a click prepares a Claude Code session |
+| Be told before a call starts | Right-click the pet, Calendar, Connect. Works with Google, Outlook, Apple, Todoist and TickTick |
+| Keep a list for today | Right-click the pet, Today's list, Add something. It suggests them through the day and sums up in the evening |
+| Let your own planner fill that list | Optional: point the pet at a file with today's tasks (`docs/tasks-file.md`). It suggests them one by one, and a click prepares a Claude Code session |
 | Get back something you copied | Hold Ctrl, right-click anywhere, scroll or point, let go, then Ctrl+V |
 | The same from the keyboard | Ctrl+Alt+V, arrows, Enter |
 | Focus, "I had a drink", settings | Right-click the pet, or Ctrl+Alt+J |
@@ -33,7 +35,7 @@ The program is not signed and it watches the mouse and the clipboard, so Windows
 
 - Copied items stay in memory and go when the pet quits. Copies that an app marks as private are skipped, but not every password app marks them.
 - Thoughts and settings are saved on your PC only.
-- It makes no internet connections.
+- It makes no internet connections, unless you connect a calendar: then it reads that calendar every five minutes and nothing else. The link is kept encrypted on your PC.
 - When Taurus shakes the screen, he shakes a picture of it that is kept in memory for a third of a second and never saved. You can turn that off in the menu.
 
 ## Claude Code and Hermes
