@@ -201,6 +201,15 @@ static class WindowsTests
         pose(s, 3, "rootX=7 rootY=-5"); Ok(Math.Abs(s.NearPaw.X - paw.X - 7) < 1e-9 && Math.Abs(s.NearPaw.Y - paw.Y + 5) < 1e-9, "the whole body moves as one"); pose(s, 3, "headYaw=80"); Ok(s.Chest.X > pose(new Sticks(false), 3, "headYaw=-80").Chest.X + 1, "the chest turns along with the head");
         Ok(pose(new Sticks(true), 3, "").Top.Y > top.Y + 25, "a shorter back makes a shorter figure"); s = pose(new Sticks(false), 3, ""); int large = s.Colour; pose(s, 3, "lean=3"); Ok(s.Mixes == 1 && large == 0x808080, "REQ-029.1 colours are mixed once for each size"); pose(s, 1, ""); Ok(s.Colour == 0xFFFFFF && s.Mixes == 2, "REQ-029.1 and are bolder when small");
         foreach (var name in new[] { "virgo", "taurus" }) { var art = Bodies.Drawing(name); var p = new Character("characters\\" + name).Ease; ink.Begin(320, 320, 1, 160, 300); art.Draw(ink, p, new Trail(), 0, false); double wide = art.FarPaw.X - art.NearPaw.X; Ok(art is Figure && wide > 15 && wide < 110 && art.NearPaw.Y < -20, name + " stands on the shared bones, hands on either side"); }
+        // carried along, the clothes hang back a little: the row of pixels at the hem, or the red rag, against the same picture at rest
+        foreach (var name in new[] { "virgo", "taurus" }) foreach (var how in new[] { "stand", "dragged" })
+        {
+            var art = Bodies.Drawing(name); var ch = new Character("characters\\" + name); var p = (double[])ch.Ease.Clone(); if (how == "dragged") foreach (var kv in ch.Get(how).Tracks) { int j; if (Joints.Named.TryGetValue(kv.Key, out j)) p[j] = ch.Get(how).Flow(kv.Key, 0); }
+            Func<double, double[]> cloth = push => { var tr = new Trail(); tr.Cloth[0] = tr.Cloth[1] = push; ink.Begin(320, 320, 1, 160, 300); art.Draw(ink, p, tr, 0, false); var px = new int[320 * 320]; ink.CopyTo(px); double sum = 0, count = 0, lo = 999, hi = 0;
+                for (int y = name == "virgo" ? 280 : 260; y < (name == "virgo" ? 292 : 300); y++) for (int x = 0; x < 320; x++) { int c = px[y * 320 + x]; int rr = (int)(c >> 16 & 255), gg = (int)(c >> 8 & 255); if ((c >> 24 & 255) < 200 || name == "taurus" && (rr < 110 || gg > rr / 3)) continue; sum += x; count++; lo = Math.Min(lo, x); hi = Math.Max(hi, x); } return new[] { sum / count, hi - lo, count }; };
+            double[] rest = cloth(0), right = cloth(-38), back = cloth(38); string seen = " (" + string.Join(" ", new[] { right, rest, back }.Select(q => q[0].ToString("0.0") + "/" + q[1])) + ")";
+            Ok(right[0] < rest[0] - 1 && back[0] > rest[0] + 1, name + "'s clothes trail behind the way " + how + " is pulled" + seen); Ok(rest[2] > 20 && Math.Max(right[1], back[1]) < rest[1] + 14 && rest[0] - right[0] < 16 && back[0] - rest[0] < 16, "and are not stretched out of shape" + seen);
+        }
     }
 
     /// A character drawn by code: complete, quick, and never jumping from one pose to another.

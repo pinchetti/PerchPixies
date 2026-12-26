@@ -88,6 +88,10 @@ namespace PerchPixies.Shell
         protected V On(double u, double h) { double turn = Math.Asin(Math.Max(-1, Math.Min(1, u * .9))) + Twist; return Mid(h) + Side(h) * (Math.Sin(turn) * Wide(h)); }
         /// <summary>The same for a row of spots (u, h, u, h, ...), as they come in the picture.</summary>
         protected V[] Patch(params double[] uh) { var p = new V[uh.Length / 2]; for (int i = 0; i < p.Length; i++) p[i] = Root(On(uh[i * 2], uh[i * 2 + 1])); return p; }
+        /// <summary>Cloth swings round the place it is fastened to, so it keeps its length. Degrees are positive to the right, as in Trail.</summary>
+        protected static V Swing(V from, V p, double deg) { return from + (p - from).Turn(-deg); }
+        /// <summary>Follows small numbers as they are and never goes past most, however hard he is pulled along.</summary>
+        protected static double Soft(double deg, double most) { return most * Math.Tanh(deg / most); }
         /// <summary>Degrees the back leans over, and the head is tipped.</summary>
         protected double Lean() { V d = spine[6] - spine[0]; return Math.Atan2(d.X, -d.Y) * 180 / Math.PI; }
         protected double Tilt() { return this[J.headTurn] + this[J.lean] * build.TiltLean + this[J.bend] * build.TiltBend; }

@@ -1,5 +1,5 @@
 using System; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging; using System.Globalization; using System.IO; using System.Linq; using System.Runtime.InteropServices; using PerchPixies.Core; using PerchPixies.Shell;
-/// <summary>Plays clips one after another on a plain background and sends raw frames to ffmpeg. reel.exe character pixels-per-unit fps clip:seconds[:left] ... > frames</summary>
+/// <summary>Plays clips one after another on a plain background and sends raw frames to ffmpeg. reel.exe character pixels-per-unit fps clip:seconds[:left|:gaze|:drag] ... (drag: carried right, held still, carried left, held still) > frames</summary>
 static class Reel
 {
     static void Main(string[] a)
@@ -10,7 +10,7 @@ static class Reel
             var q = part.Split(':'); double len = double.Parse(q[1], CultureInfo.InvariantCulture); var clip = c.Get(q[0]);
             for (double u = 0; u < len; u += 1.0 / fps, t += 1.0 / fps)
             {
-                var m = new Mood { Time = t, ClipTime = u, Blink = t % 3.7 < .1 ? 1 : 0, FaceLeft = q.Contains("left") }; if (q.Contains("gaze")) { m.Look = 1; double g = u / len * Math.PI * 2; m.GazeX = Math.Sin(g) * .9; m.GazeY = -Math.Cos(g) * .9; }
+                var m = new Mood { Time = t, ClipTime = u, Blink = t % 3.7 < .1 ? 1 : 0, FaceLeft = q.Contains("left") }; if (q.Contains("gaze")) { m.Look = 1; double g = u / len * Math.PI * 2; m.GazeX = Math.Sin(g) * .9; m.GazeY = -Math.Cos(g) * .9; } if (q.Contains("drag")) { double g = u / len; m.Pull = g < .35 ? 160 : g < .5 ? 0 : g < .85 ? -160 : 0; }
                 w.Start(); p.Draw(clip, m, k, true); w.Stop(); n++; int W = p.W & ~1, H = p.H & ~1;
                 using (var b = new Bitmap(W, H, PixelFormat.Format32bppRgb)) using (var gr = Graphics.FromImage(b))
                 {

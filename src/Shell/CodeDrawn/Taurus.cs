@@ -102,7 +102,7 @@ namespace PerchPixies.Shell
         /// <summary>A yoke of black fur over the shoulders. It rises when he is angry.</summary>
         void Mane(bool away)
         {
-            double up = this[J.lift] * 4 + this[J.brow] * 2, sw = hang.Hair[2] * .2, t = Lean() * .6; V c = neck + new V(-5 * side, -2); Func<double, double, V> f = (x, y) => c + new V(x + sw * y * -.03, y).Turn(t);
+            double up = this[J.lift] * 4 + this[J.brow] * 2, sw = hang.Hair[2] * .2, t = Lean() * .6; V c = neck + new V(-5 * side, -2); Func<double, double, V> f = (x, y) => c + new V(x + sw * y * .03, y).Turn(t);
             var yoke = Ink.Curve(true, 7, R(f(-34, 14), f(-31, -1), f(-20, -13 - up), f(-4, -21 - up), f(12, -18 - up), f(25, -8), f(33, 4), f(33, 15), f(18, 17), f(0, away ? 21 : 16), f(-18, 18))); k.Fill(Fur.With(8, .9, .55), Root(c), t, Shag(yoke, 46, 8 + up * .5, new V(-.55 - .3 * side, .35).Turn(t), 5));
             for (int i = 0; i < (Tiny ? 8 : 26); i++) { double u = Chance(i + 60) * 2 - 1, w = Chance(i + 90); V p = Root(f(u * 28, -12 + w * 18 + Math.Abs(u) * 10)), d = new V(-3 - 3 * w + u * 3, 6 + 3 * w).Turn(t); k.Stroke(Ink.Curve(false, 3, p, p + d * .5 + new V(-.6, 0), p + d), 1 + .5 * small, i % 3 == 0 ? Fur.Light : Line, .75, false, true, 2); }
             // from behind there is nothing but mane, so it hangs in locks, each row over the one below
@@ -117,7 +117,7 @@ namespace PerchPixies.Shell
         // ---- the rag, the belt and what hangs from it ----
         void Kilt(bool away)
         {
-            double t = Lean(), sw = hang.Cloth[0] * .5 + this[J.lean] * -.25, sw2 = hang.Cloth[1] * .8, sit = Math.Max(0, Math.Min(1, this[J.moon])), drop = 1 - .3 * sit; Func<double, double, V> f = (x, y) => Root(On(x, .08) + new V((sw + sw2 * y / 30) * y / 22, y * drop));
+            double t = Lean(), sw = Soft(hang.Cloth[0] * .3 + hang.Cloth[1] * .35, 14), plumb = this[J.lean] * -.65, sit = Math.Max(0, Math.Min(1, this[J.moon])), drop = 1 - .3 * sit; Func<double, double, V> f = (x, y) => Root(On(x, .08) + Swing(new V(0, 0), new V(0, y * drop), plumb + sw * (.6 + y / 80)));
             // leather straps at the hips
             foreach (int q in new[] { -1, 1 }) for (int i = 0; i < 2; i++) { double x = q * (.98 - i * .3), w = .13; k.Fill(Leather.With(3, .9, .6), f(x, 0), 0, new[] { f(x - w, -2), f(x + w, -2), f(x + w * 1.15 + q * .1, 16 - i), f(x + q * .1, 19 - i), f(x - w * 1.15 + q * .1, 16 - i) }); k.Dab(f(x + q * .07, 13 - i), 1.5, 1.5, 0, Iron.Light, 1, .6); }
             // one long torn cloth
